@@ -36,7 +36,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python src/regime_scoring_engine.py
-
+      - name: Run Modul 3 Forecasting Engine
+        run: python src/forecasting_engine.py
       - name: Commit and Push Updated Data to GitHub
         run: |
           git config --local user.email "github-actions[bot]@https://github.com"
