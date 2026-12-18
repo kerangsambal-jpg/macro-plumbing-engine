@@ -22,6 +22,7 @@ def send_telegram_alert(message):
     try:
         r = requests.post(url, json=payload, timeout=15)
         r.raise_for_status()
+        print(r.text)
         print("[OK] Laporan harian berhasil terkirim ke Telegram!")
     except Exception as e:
         print(f"[ERR] Gagal mengirim pesan Telegram: {e}")
