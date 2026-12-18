@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -9,15 +10,14 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-BASE_RAW = "https://" + "https://githubusercontent.com"
-
-@st.cache_data(ttl=1800)
+@st.cache_data(ttl=600)
 def load_csv(rel_path):
-    try:
-        return pd.read_csv(BASE_RAW + rel_path)
-    except Exception:
-        return pd.DataFrame()
-
+    if os.path.exists(rel_path):
+        try:
+            return pd.read_csv(rel_path)
+        except Exception:
+            return pd.DataFrame()
+    return pd.DataFrame()
 st.title("🏦 Macro Plumbing & Liquidity Cockpit")
 st.caption("Siklus Tertutup: Simpul A (Pipa Moneter) → Simpul B (Harga Aset) → Simpul C (Makro Riil) → Feedback Loop")
 
