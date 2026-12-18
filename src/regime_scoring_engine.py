@@ -167,7 +167,7 @@ def evaluate_regimes(df):
         f"• *Simpul B (Harga Aset):* {status_b}\n"
         f"  └ UST 10Y: `{latest.get('UST_10Y', 0):.2f}%` | HY Spread: `{hy_spread:.2f}%` | VIX: `{vix:.1f}` | DXY: `{dxy:.1f}`\n"
         f"• *Simpul C (Makro & Fed):* {status_c}\n"
-        f"  └ NFCI: `{nfci:+.2f}` | Sahm Rule: `{sahm:.2f}%` | WTI Oil: `${wti:.1f}`\n\n"
+        f"  └ NFCI: {nfci:.2f} | US Labor Trigger: {sahm:.2f}% | WTI Oil: ${wti:.1f}"
         f"🚨 *ALARM AMBANG KRITIS AKTIF ({len(alerts)}):*\n{alert_text}"
     )
     print(msg)
