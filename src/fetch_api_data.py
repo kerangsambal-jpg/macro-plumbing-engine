@@ -1,9 +1,10 @@
 import os
+import sys
 import requests
 import pandas as pd
 from datetime import datetime, timedelta
 
-FRED_API_KEY = os.getenv("FRED_API_KEY")
+FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
 OUTPUT_DIR = "data/output"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -60,10 +61,10 @@ OFR_SERIES = {
 
 def fetch_fred_series(series_id, start_date):
     if not FRED_API_KEY:
-        raise ValueError("FRED_API_KEY tidak ditemukan di Environment Variables!")
+        raise ValueError("FRED_API_KEY kosong! Cek GitHub Secrets -> FRED_API_KEY.")
     url = (
-        f"https://stlouisfed.org?"
-        f"series_id={series_id}&api_key={FRED_API_KEY}&file_type=json"
+        f"https://stlouisfed.org"
+        f"?series_id={series_id}&api_key={FRED_API_KEY}&file_type=json"
         f"&observation_start={start_date}"
     )
     resp = requests.get(url, timeout=20)
@@ -93,6 +94,7 @@ def fetch_ofr_series(mnemonic, start_date):
         return pd.Series(dtype=float)
 
 def main():
+    print(f"Status FRED_API_KEY: {'TERDETEKSI (' + str(len(FRED_API_KEY)) + ' karakter)' if FRED_API_KEY else 'KOSONG!'}")
     start_date = (datetime.utcnow() - timedelta(days=730)).strftime("%Y-%m-%d")
     all_series = {}
 
@@ -112,6 +114,10 @@ def main():
         if not s.empty:
             all_series[name] = s
             print(f"   [OK] {code} -> {name} (Last: {s.iloc[-1]:.2f})")
+
+    if not all_series:
+        print("[FATAL ERROR] Tidak ada satu pun data seri yang berhasil ditarik. Hentikan proses.")
+        sys.exit(1)
 
     df_master = pd.DataFrame(all_series)
     df_master.index.name = "Date"
@@ -135,7 +141,7 @@ def main():
 
     output_path = os.path.join(OUTPUT_DIR, "raw_macro_series.csv")
     df_master.to_csv(output_path)
-    print(f"Selesai! Data tersimpan di {output_path} ({len(df_master)} baris).")
+    print(f"Selesai! Data tersimpan di {output_path} ({len(df_master)} baris, {len(df_master.columns)} kolom).")
 
 if __name__ == "__main__":
     main()
