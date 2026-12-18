@@ -112,11 +112,12 @@ with tab3:
         "Pilih Kamus Data:",
         ["Simpul A (96 Mekanisme Pipa)", "Simpul B (24 Aset Global)", "Simpul C (24 Makro & Feedback)"]
     )
-    file_map = {
-        "Simpul A (96 Mekanisme Pipa)": "data/dictionary/Kamus_Data_Simpul_A.csv",
-        "Simpul B (24 Aset Global)": "data/dictionary/Kamus_Data_Simpul_B.csv",
-        "Simpul C (24 Makro & Feedback)": "data/dictionary/Kamus_Data_Simpul_C.csv",
+        file_map = {
+        "Simpul A (96 Mekanisme Pipa)": "data/dictionary/Kamus_Data_Conks_Simpul_A_Clean.csv",
+        "Simpul B (24 Aset Global)": "data/dictionary/Kamus_Data_Simpul_B_Clean.csv",
+        "Simpul C (24 Makro & Feedback)": "data/dictionary/Kamus_Data_Simpul_C_Clean_25_Baris.csv",
     }
+
     df_dict = load_csv(file_map[pilihan_kamus])
     if not df_dict.empty:
         st.dataframe(df_dict, use_container_width=True)
