@@ -28,7 +28,7 @@ FRED_SERIES = {
     "ACMTP10": "Term_Premium_10Y",
     "DFII10": "TIPS_Real_Yield_10Y",
     "DTB3": "TBill_3M",
-    "BAMLH0A0HY2": "HY_Credit_Spread",
+    "BAMLH0A0HYM2": "HY_Credit_Spread",
     "BAMLC0A0CM": "IG_Credit_Spread",
     "SP500": "SP500_Index",
     "NASDAQ100": "Nasdaq100_Index",
