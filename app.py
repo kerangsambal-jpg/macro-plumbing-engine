@@ -1,4 +1,5 @@
 import os
+import glob
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -12,12 +13,24 @@ st.set_page_config(
 
 @st.cache_data(ttl=600)
 def load_csv(rel_path):
-    if os.path.exists(rel_path):
-        try:
-            return pd.read_csv(rel_path)
-        except Exception:
+    target_path = rel_path
+    if not os.path.exists(target_path):
+        fname = os.path.basename(rel_path).lower()
+        matches = [p for p in glob.glob("data/**/*.csv", recursive=True) if os.path.basename(p).lower() == fname]
+        if matches:
+            target_path = matches[0]
+        else:
             return pd.DataFrame()
+
+    for enc in ["utf-8-sig", "utf-8", "latin1"]:
+        try:
+            df = pd.read_csv(target_path, sep=None, engine="python", encoding=enc, on_bad_lines="skip")
+            if not df.empty:
+                return df
+        except Exception:
+            continue
     return pd.DataFrame()
+
 st.title("🏦 Macro Plumbing & Liquidity Cockpit")
 st.caption("Siklus Tertutup: Simpul A (Pipa Moneter) → Simpul B (Harga Aset) → Simpul C (Makro Riil) → Feedback Loop")
 
@@ -45,7 +58,7 @@ if not df_forecast.empty:
             st.caption(f"Driver: {row['primary_driver']}")
     st.caption(f"Terakhir diperbarui: {df_forecast['timestamp_utc'].iloc[0]}")
 else:
-    st.warning("File `macro_forecast_signals.csv` belum ditemukan di GitHub. Jalankan workflow harian terlebih dahulu.")
+    st.warning("File `macro_forecast_signals.csv` belum ditemukan di GitHub.")
 
 st.divider()
 
@@ -107,3 +120,6 @@ with tab3:
     df_dict = load_csv(file_map[pilihan_kamus])
     if not df_dict.empty:
         st.dataframe(df_dict, use_container_width=True)
+    else:
+        available_csvs = glob.glob("data/**/*.csv", recursive=True)
+        st.warning(f"Tabel kamus tidak terbaca. File CSV yang terdeteksi di folder data: {available_csvs}")
