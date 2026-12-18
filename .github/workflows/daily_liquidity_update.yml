@@ -1,4 +1,4 @@
-name: Daily Macro Liquidity & Plumbing Update
+name: Daily Plumbing Asset & Macro Update
 
 on:
   schedule:
