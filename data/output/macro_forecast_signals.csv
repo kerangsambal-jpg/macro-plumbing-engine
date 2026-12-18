@@ -1,0 +1,4 @@
+timestamp_utc,target_node,horizon_weeks,bullish_or_up_prob_pct,bearish_or_down_prob_pct,primary_driver,plumbing_guardrail,regime_context,actionable_signal
+2026-12-18 10:51:10 UTC,Simpul B: S&P 500 (Ekuitas AS),16,45.4,54.6,Net Fed Liq Z=+1.83 (w=+0.48) | DXY Z=+1.29 (w=-0.32),Buffer=11.40% | SOFR-IORB=+3.0 bps,MERAH (Stres / Kritis),NEUTRAL / SELECTIVE
+2026-12-18 10:51:10 UTC,Simpul C->A: Fed Rate Cut / Pivot,19,47.1,52.9,Core PCE Z=+0.00 (w=+0.57) | Sahm=-0.03,AMBER WARNING: Penyangga Cadangan Menipis (11%-12%) - Waspada Volatilitas Repo,MERAH (Stres / Kritis),DATA DEPENDENT
+2026-12-18 10:51:10 UTC,Simpul C: Core PCE Inflation,16,55.6,44.4,PCE Momentum Z=+0.00 | Liquidity Impulse Z=+1.83,Buffer=11.40%,MERAH (Stres / Kritis),DISINFLATION TREND
