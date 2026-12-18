@@ -186,7 +186,7 @@ def run_forecasting_engine():
             "horizon_weeks": 19,
             "bullish_or_up_prob_pct": prob_fed_cut,
             "bearish_or_down_prob_pct": round(100.0 - prob_fed_cut, 1),
-            "primary_driver": f"Infl ({pce_source_label}) Z={z_pce:+.2f} (w={w['pce_to_fed']:+.2f}) | Sahm={latest_sahm:.2f}",
+            "primary_driver": f"Infl ({pce_source_label}) Z={z_pce:+.2f} (w={w['pce_to_fed']:+.2f}) | US Labor Trigger={latest_sahm:.2f}",
             "plumbing_guardrail": plumbing_alert,
             "regime_context": active_regime_label,
             "actionable_signal": "DOVISH PIVOT / LONG DURATION" if prob_fed_cut >= 60 else ("HIGHER FOR LONGER" if prob_fed_cut <= 40 else "DATA DEPENDENT")
