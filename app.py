@@ -43,6 +43,12 @@ df_regime = load_csv("data/output/regime_scores_daily.csv")
 df_raw = load_csv("data/output/raw_macro_series.csv")
 df_backtest = load_csv("data/output/backtest_lead_lag_results.csv")
 
+# --- BANNER SOP TAKTIS OTOMATIS ---
+if not df_regime.empty and "SOP_Regime" in df_regime.columns and "SOP_Action" in df_regime.columns:
+    latest_sop_regime = df_regime["SOP_Regime"].dropna().iloc[-1]
+    latest_sop_action = df_regime["SOP_Action"].dropna().iloc[-1]
+    st.success(f"🧭 **SOP TAKTIS AKTIF — {latest_sop_regime}:** {latest_sop_action}")
+
 # --- BAGIAN 1: RADAR PROBABILITAS MODUL 3 ---
 st.subheader("1. Radar Probabilitas & Sinyal Kuantitatif (Modul 3)")
 if not df_forecast.empty:
@@ -84,8 +90,8 @@ if not df_regime.empty:
 else:
     st.info("Data `regime_scores_daily.csv` sedang dimuat atau kosong.")
 
-# --- BAGIAN 3: VALIDASI LEAD-LAG HISTORIS (MODUL 2) & KAMUS DATA ---
-tab1, tab2, tab3 = st.tabs(["📊 Hasil Backtest Lead-Lag", "📈 Eksplorasi Seri Mentah", "📚 Kamus A-B-C"])
+# --- BAGIAN 3: VALIDASI LEAD-LAG HISTORIS (MODUL 2), MATRIKS SOP & KAMUS DATA ---
+tab1, tab2, tab3, tab4 = st.tabs(["📊 Hasil Backtest Lead-Lag", "📈 Eksplorasi Seri Mentah", "📚 Kamus A-B-C", "🧭 Matriks SOP Taktis"])
 
 with tab1:
     if not df_backtest.empty:
@@ -123,3 +129,32 @@ with tab3:
     else:
         available_csvs = glob.glob("data/**/*.csv", recursive=True)
         st.warning(f"Tabel kamus tidak terbaca. File CSV yang terdeteksi di folder data: {available_csvs}")
+
+with tab4:
+    sop_table = pd.DataFrame([
+        {
+            "Rezim Sistem": "1. Liquidity Squeeze & Stagflation Lite",
+            "Kondisi Simpul A-B-C": "A: MERAH, B: MERAH, C: HIJAU (Cadangan ~11.4%, HY > 3.8%)",
+            "Sinyal Modul 3": "S&P 500 < 35%, Fed Cut < 30%, Core PCE > 70%",
+            "Fokus Alokasi Aset": "Defensif & lindung nilai inflasi: kurangi leverage ekuitas, pegang kas berbunga tinggi (T-Bills/SRBI) & komoditas/emas, hindari long-duration."
+        },
+        {
+            "Rezim Sistem": "2. Plumbing Break & Fed Rescue (RMP / Pivot)",
+            "Kondisi Simpul A-B-C": "A: MERAH EKSTREM (Cadangan <= 11.0%, SOFR-IORB >= +8 bps), B: MERAH",
+            "Sinyal Modul 3": "Fed Cut > 60% (Repo Veto / US Labor Trigger >= 0.50%)",
+            "Fokus Alokasi Aset": "Akumulasi bertahap obligasi pemerintah tenor menengah-panjang (UST/SUN) dan emas menjelang injeksi likuiditas darurat RMP/SRF."
+        },
+        {
+            "Rezim Sistem": "3. Goldilocks / Liquidity Expansion",
+            "Kondisi Simpul A-B-C": "A: HIJAU, B: HIJAU, C: HIJAU (Cadangan > 12%, Net Liq naik)",
+            "Sinyal Modul 3": "S&P 500 > 60%, Core PCE < 50%",
+            "Fokus Alokasi Aset": "Risk-On penuh: perbesar alokasi pada ekuitas pertumbuhan (growth/tech), aset berisiko global, dan pasar berkembang (EM/IHSG)."
+        },
+        {
+            "Rezim Sistem": "4. Recessionary De-leveraging",
+            "Kondisi Simpul A-B-C": "A: KUNING/HIJAU, B: MERAH (HY > 4.5%, VIX > 25), C: MERAH (Labor >= 0.50%)",
+            "Sinyal Modul 3": "S&P 500 < 35%, Fed Cut > 70%",
+            "Fokus Alokasi Aset": "Keluar dari saham siklikal & obligasi korporasi berisiko; parkirkan modal pada obligasi negara kualitas tinggi & kas."
+        }
+    ])
+    st.dataframe(sop_table, use_container_width=True)
