@@ -5,6 +5,7 @@ import numpy as np
 
 INPUT_DATA = "data/output/raw_macro_series.csv"
 SCORE_OUTPUT = "data/output/regime_scores_daily.csv"
+FORECAST_INPUT = "data/output/macro_forecast_signals.csv"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
@@ -28,9 +29,10 @@ def send_telegram_alert(message):
         print(f"[ERR] Gagal mengirim pesan Telegram: {e}")
 
 def evaluate_regimes(df):
-    latest = df.iloc[-1]
-    prev_5d = df.iloc[-6] if len(df) > 6 else df.iloc[0]
-    date_str = str(df.index[-1])[:10]
+    df_clean = df.ffill()
+    latest = df_clean.iloc[-1]
+    prev_5d = df_clean.iloc[-6] if len(df_clean) > 6 else df_clean.iloc[0]
+    date_str = str(df_clean.index[-1])[:10]
 
     alerts = []
     score_a = 0
@@ -106,10 +108,10 @@ def evaluate_regimes(df):
     if pd.notna(sahm):
         if sahm >= 0.50:
             score_c -= 2
-            alerts.append(f"🔴 [Simpul C - C4/C19] Sahm Rule terpicu (*{sahm:.2f}%* >= 0.50%) -> Sinyal Resesi & Dovish Pivot The Fed")
+            alerts.append(f"🔴 [Simpul C - C4/C19] US Labor Trigger terpicu (*{sahm:.2f}%* >= 0.50%) -> Sinyal Resesi & Dovish Pivot The Fed")
         elif sahm >= 0.35:
             score_c -= 1
-            alerts.append(f"🟡 [Simpul C - C4] Sahm Rule naik ke *{sahm:.2f}%* (Mendekati ambang resesi 0.50%)")
+            alerts.append(f"🟡 [Simpul C - C4] US Labor Trigger naik ke *{sahm:.2f}%* (Mendekati ambang resesi 0.50%)")
         else:
             score_c += 1
 
@@ -159,16 +161,32 @@ def evaluate_regimes(df):
 
     updated.to_csv(SCORE_OUTPUT, index=False)
 
+    forecast_text = ""
+    if os.path.exists(FORECAST_INPUT):
+        try:
+            df_fc = pd.read_csv(FORECAST_INPUT)
+            if len(df_fc) >= 3:
+                forecast_text = (
+                    f"\n\n🎯 *PROBABILITAS ARAH (MODUL 3):*\n"
+                    f"• S&P 500 (+16W): `{df_fc['bullish_or_up_prob_pct'].iloc[0]}%` ({df_fc['actionable_signal'].iloc[0]})\n"
+                    f"• Fed Rate Cut (+19W): `{df_fc['bullish_or_up_prob_pct'].iloc[1]}%` ({df_fc['actionable_signal'].iloc[1]})\n"
+                    f"• Core PCE Naik (+16W): `{df_fc['bullish_or_up_prob_pct'].iloc[2]}%` ({df_fc['actionable_signal'].iloc[2]})"
+                )
+        except Exception as e:
+            print(f"[WARN] Gagal membaca forecast Modul 3: {e}")
+
     alert_text = "\n".join(alerts) if alerts else "✅ Tidak ada indikator yang menembus ambang kritis hari ini."
+    hy_disp = f"{hy_spread:.2f}%" if pd.notna(hy_spread) else "N/A"
     msg = (
         f"📊 *LAPORAN HARIAN SIKLUS LIKUIDITAS ({date_str})*\n\n"
         f"• *Simpul A (Pipa Moneter):* {status_a}\n"
         f"  └ Net Liq: `${latest.get('Net_Fed_Liquidity_B', 0):,.1f}B` ({net_liq_chg:+.1f}B 5d) | Cadangan: `{res_ratio:.2f}%` | SOFR-IORB: `{sofr_spread:+.1f} bps`\n"
         f"• *Simpul B (Harga Aset):* {status_b}\n"
-        f"  └ UST 10Y: `{latest.get('UST_10Y', 0):.2f}%` | HY Spread: `{hy_spread:.2f}%` | VIX: `{vix:.1f}` | DXY: `{dxy:.1f}`\n"
+        f"  └ UST 10Y: `{latest.get('UST_10Y', 0):.2f}%` | HY Spread: `{hy_disp}` | VIX: `{vix:.1f}` | DXY: `{dxy:.1f}`\n"
         f"• *Simpul C (Makro & Fed):* {status_c}\n"
-        f"  └ NFCI: {nfci:.2f} | US Labor Trigger: {sahm:.2f}% | WTI Oil: ${wti:.1f}"
+        f"  └ NFCI: `{nfci:.2f}` | US Labor Trigger: `{sahm:.2f}%` | WTI Oil: `${wti:.1f}`\n\n"
         f"🚨 *ALARM AMBANG KRITIS AKTIF ({len(alerts)}):*\n{alert_text}"
+        f"{forecast_text}"
     )
     print(msg)
     send_telegram_alert(msg)
