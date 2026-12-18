@@ -28,6 +28,32 @@ def send_telegram_alert(message):
     except Exception as e:
         print(f"[ERR] Gagal mengirim pesan Telegram: {e}")
 
+def derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm):
+    if (pd.notna(res_ratio) and res_ratio <= 11.0) or (pd.notna(sofr_spread) and sofr_spread >= 8.0):
+        return (
+            "REZIM 2 (PLUMBING BREAK & FED RESCUE)",
+            "Siapkan akumulasi bertahap obligasi negara tenor menengah-panjang & emas menjelang intervensi darurat RMP/SRF The Fed."
+        )
+    if (pd.notna(sahm) and sahm >= 0.50) or (score_c <= -2 and score_b <= -2):
+        return (
+            "REZIM 4 (RECESSIONARY DE-LEVERAGING)",
+            "Keluar dari saham siklikal & obligasi korporasi berisiko; parkirkan modal di obligasi negara kualitas tinggi & kas."
+        )
+    if score_a <= -2 and score_b <= -2 and score_c >= 0:
+        return (
+            "REZIM 1 (LIQUIDITY SQUEEZE & STAGFLATION LITE)",
+            "Defensif & lindung nilai inflasi: kurangi leverage ekuitas, pegang kas berbunga tinggi (T-Bills/SRBI) & komoditas/emas, hindari long-duration."
+        )
+    if score_a >= 1 and score_b >= 1 and score_c >= 1:
+        return (
+            "REZIM 3 (GOLDILOCKS / LIQUIDITY EXPANSION)",
+            "Risk-On penuh: perbesar alokasi pada ekuitas pertumbuhan (growth/tech), aset berisiko global, dan pasar berkembang (EM/IHSG)."
+        )
+    return (
+        "REZIM TRANSISI (SELECTIVE / DATA DEPENDENT)",
+        "Jaga ukuran posisi moderat, hindari margin berlebih, dan pantau pergerakan cadangan bank serta spread repo harian."
+    )
+
 def evaluate_regimes(df):
     df_clean = df.ffill()
     latest = df_clean.iloc[-1]
@@ -133,6 +159,7 @@ def evaluate_regimes(df):
     status_a = get_status(score_a)
     status_b = get_status(score_b)
     status_c = get_status(score_c)
+    sop_regime, sop_action = derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm)
 
     summary_row = pd.DataFrame([{
         "Date": date_str,
@@ -149,7 +176,9 @@ def evaluate_regimes(df):
         "HY_Spread_Pct": round(hy_spread, 2) if pd.notna(hy_spread) else np.nan,
         "Broad_DXY": round(dxy, 2) if pd.notna(dxy) else np.nan,
         "WTI_Oil": round(wti, 2) if pd.notna(wti) else np.nan,
-        "Active_Alerts_Count": len(alerts)
+        "Active_Alerts_Count": len(alerts),
+        "SOP_Regime": sop_regime,
+        "SOP_Action": sop_action
     }])
 
     if os.path.exists(SCORE_OUTPUT):
@@ -186,7 +215,8 @@ def evaluate_regimes(df):
         f"• *Simpul C (Makro & Fed):* {status_c}\n"
         f"  └ NFCI: `{nfci:.2f}` | US Labor Trigger: `{sahm:.2f}%` | WTI Oil: `${wti:.1f}`\n\n"
         f"🚨 *ALARM AMBANG KRITIS AKTIF ({len(alerts)}):*\n{alert_text}"
-        f"{forecast_text}"
+        f"{forecast_text}\n\n"
+        f"🧭 *SOP TAKTIS ({sop_regime}):*\n{sop_action}"
     )
     print(msg)
     send_telegram_alert(msg)
