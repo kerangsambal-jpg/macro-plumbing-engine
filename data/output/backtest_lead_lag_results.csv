@@ -1,0 +1,9 @@
+Rantai,Mekanisme,Optimal_Lead_Weeks,Optimal_Lead_Months,Max_Correlation,Kekuatan_Sinyal
+A -> B,Net Fed Liquidity YoY -> S&P 500 YoY,16,3.7,0.482,Moderat
+A -> B,Net Fed Liquidity YoY -> Broad DXY YoY,14,3.2,-0.318,Moderat
+A -> B,Rasio Cadangan Bank -> Credit Spread Baa-UST,36,8.3,-0.103,Lemah
+B -> C,Chicago Fed NFCI -> Tingkat Pengangguran AS,4,0.9,0.135,Lemah
+B -> C,Kurva Yield 2s10s -> Pemicu Resesi Sahm Rule,36,8.3,-0.211,Lemah
+C -> C,Harga Minyak WTI YoY -> Inflasi Headline CPI YoY,32,7.4,0.635,Kuat
+C -> A,Inflasi Core PCE YoY -> Perubahan Fed Rate (6B),19,4.4,0.568,Kuat
+C -> A,Sahm Rule Resesi -> Pemangkasan Fed Rate (6B),0,0.0,-0.392,Moderat
