@@ -62,12 +62,14 @@ OFR_SERIES = {
 def fetch_fred_series(series_id, start_date):
     if not FRED_API_KEY:
         raise ValueError("FRED_API_KEY kosong! Cek GitHub Secrets -> FRED_API_KEY.")
-    url = (
-        f"https://stlouisfed.org"
-        f"?series_id={series_id}&api_key={FRED_API_KEY}&file_type=json"
-        f"&observation_start={start_date}"
-    )
-    resp = requests.get(url, timeout=20)
+    base_url = "https://stlouisfed.org"
+    params = {
+        "series_id": series_id,
+        "api_key": FRED_API_KEY,
+        "file_type": "json",
+        "observation_start": start_date
+    }
+    resp = requests.get(base_url, params=params, timeout=20)
     resp.raise_for_status()
     data = resp.json().get("observations", [])
     df = pd.DataFrame(data)
@@ -78,9 +80,13 @@ def fetch_fred_series(series_id, start_date):
     return df.set_index("date")["value"].dropna()
 
 def fetch_ofr_series(mnemonic, start_date):
-    url = f"https://financialresearch.gov{mnemonic}&start_date={start_date}"
+    base_url = "https://financialresearch.gov"
+    params = {
+        "mnemonic": mnemonic,
+        "start_date": start_date
+    }
     try:
-        resp = requests.get(url, timeout=20)
+        resp = requests.get(base_url, params=params, timeout=20)
         resp.raise_for_status()
         raw = resp.json()
         if not raw or not isinstance(raw, list):
