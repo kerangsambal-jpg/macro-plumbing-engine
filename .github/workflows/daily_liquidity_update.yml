@@ -26,10 +26,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Module 1 & 2 Fetch API Data
+      - name: Run Module 1 & 2 Fetch API Data (With Auto-Retry)
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-        run: python src/fetch_api_data.py
+        run: |
+          for i in 1 2 3; do
+            python src/fetch_api_data.py && break || sleep 15
+          done
 
       - name: Run Module 3 Forecasting Engine
         run: python src/forecasting_engine.py
@@ -42,13 +45,19 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python src/regime_scoring_engine.py
-      - name: Run Module 8 Central Bank Rhetoric Engine
+      - name: Run Module 8 Central Bank Rhetoric Engine (With Auto-Retry)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python src/rhetoric_engine.py
+        run: |
+          for i in 1 2 3; do
+            python src/rhetoric_engine.py && break || sleep 10
+          done
 
-      - name: Run Module 5 Indonesia Plumbing Mirror
-        run: python src/indonesia_mirror_engine.py
+      - name: Run Module 5 Indonesia Plumbing Mirror (With Auto-Retry)
+        run: |
+          for i in 1 2 3; do
+            python src/indonesia_mirror_engine.py && break || sleep 10
+          done
 
       - name: Run Module 9 Self-Auditing Prediction Tracker
         run: python src/prediction_auditor.py
