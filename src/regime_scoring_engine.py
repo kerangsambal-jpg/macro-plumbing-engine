@@ -33,21 +33,21 @@ def send_telegram_alert(message):
 def get_upcoming_plumbing_valves(ref_date_str, horizon_days=15):
     ref_dt = pd.to_datetime(ref_date_str).date()
     events = []
-    for y in [ref_dt.year, ref_dt.year + 1]:
-        tax_dates = [
+    qra_months = (2, 5, 8, 11)
+    qend_months = (3, 6, 9)
+
+    for y in (ref_dt.year, ref_dt.year + 1):
+        tax_dates = (
             (datetime(y, 1, 15).date(), "US Estimated Tax Payment (Penyedot TGA)"),
             (datetime(y, 4, 15).date(), "US Tax Day Peak (Penyedot TGA Besar)"),
             (datetime(y, 6, 15).date(), "US Corporate Tax Q2 (Penyedot TGA)"),
             (datetime(y, 9, 15).date(), "US Corporate Tax Q3 (Penyedot TGA)"),
             (datetime(y, 12, 15).date(), "US Corporate Tax Q4 (Penyedot TGA)"),
-        ]
+        )
         for d, label in tax_dates:
             events.append((d, "KATUP PAJAK", label))
 
-                for m in:
-            events.append((datetime(y, m, 4).date(), "KATUP QRA", "US Treasury Quarterly Refunding Announcement"))
-
-                for m in:
+        for m in qra_months:
             events.append((datetime(y, m, 4).date(), "KATUP QRA", "US Treasury Quarterly Refunding Announcement"))
 
         for m in range(1, 13):
@@ -55,7 +55,7 @@ def get_upcoming_plumbing_valves(ref_date_str, horizon_days=15):
             mid_dt = datetime(y, m, 15).date()
             end_dt = datetime(y, m, last_day).date()
             events.append((mid_dt, "SETTLEMENT KUPON", "Mid-Month Treasury Coupon Settlement (Penyedot Cadangan)"))
-            if m in:
+            if m in qend_months:
                 events.append((end_dt, "G-SIB QUARTER-END", f"Tutup Buku Kuartal Q{m//3} & Month-End Settlement (Friksi Repo)"))
             elif m == 12:
                 events.append((end_dt, "G-SIB YEAR-END", "Tutup Buku Tahunan & Year-End Settlement (Risiko Lonjakan Repo Tertinggi)"))
