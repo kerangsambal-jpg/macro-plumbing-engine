@@ -44,7 +44,10 @@ def get_upcoming_plumbing_valves(ref_date_str, horizon_days=15):
         for d, label in tax_dates:
             events.append((d, "KATUP PAJAK", label))
 
-        for m in:
+                for m in:
+            events.append((datetime(y, m, 4).date(), "KATUP QRA", "US Treasury Quarterly Refunding Announcement"))
+
+                for m in:
             events.append((datetime(y, m, 4).date(), "KATUP QRA", "US Treasury Quarterly Refunding Announcement"))
 
         for m in range(1, 13):
