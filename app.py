@@ -147,7 +147,6 @@ def build_trajectory_2027(route_choice, bind_idx, deal_idx, max_rmp, base_res, b
         "Proj_Buffer_Pct": np.round(sim_buffers, 2),
         "Proj_SP500_Bull_Pct": sp500_probs
     })
-# ================= AKHIR BAGIAN 1 (LANJUT TEMPEL BAGIAN 2 DI BAWAH BARIS INI) =================
 st.title("🏦 Macro Plumbing & Liquidity Cockpit")
 st.caption("Siklus Tertutup: Simpul A (Pipa Moneter) → Simpul B (Harga Aset) → Simpul C (Makro Riil) → Feedback Loop")
 
@@ -160,6 +159,11 @@ df_regime = load_csv("data/output/regime_scores_daily.csv")
 df_raw = load_csv("data/output/raw_macro_series.csv")
 df_backtest = load_csv("data/output/backtest_lead_lag_results.csv")
 df_ml = load_csv("data/output/ml_regime_states.csv")
+df_id = load_csv("data/output/indonesia_mirror_daily.csv")
+df_rhet = load_csv("data/output/rhetoric_signals.csv")
+df_det = load_csv("data/output/rhetoric_headlines_latest.csv")
+df_asum = load_csv("data/output/prediction_audit_summary.csv")
+df_led = load_csv("data/output/prediction_audit_ledger.csv")
 
 if not df_regime.empty and "SOP_Regime" in df_regime.columns and "SOP_Action" in df_regime.columns:
     latest_sop_regime = df_regime["SOP_Regime"].dropna().iloc[-1]
@@ -203,8 +207,11 @@ if not df_regime.empty:
     with st.expander("Lihat Tabel Skor Rezim Terbaru"):
         st.dataframe(df_regime.tail(10), use_container_width=True)
 
-tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
     "📈 Peta Jalan 2027 & Simulator",
+    "🇮🇩 Indonesia Mirror (M5)",
+    "🎙️ Retorika Bank Sentral (M8)",
+    "🎯 Audit Prediksi (M9)",
     "🤖 ML & Sensor Anomali",
     "📊 Backtest Lead-Lag",
     "📉 Eksplorasi Seri",
@@ -297,8 +304,112 @@ with tab1:
     m1.metric("Simulasi Cadangan Bank", f"{sim_buffer:.2f}%", f"{sim_buffer - base_res:+.2f}%")
     m2.metric("Simulasi SOFR-IORB", f"{sim_sofr:+.1f} bps", f"{delta_sofr:+.1f} bps", delta_color="inverse")
     m3.metric("Simulasi Prob. S&P 500", f"{sim_sp500}%", "BULLISH" if sim_sp500 >= 55 else "DEFENSIVE")
-# ================= AKHIR BAGIAN 2 (LANJUT TEMPEL BAGIAN 3 DI BAWAH BARIS INI) =================
+
 with tab2:
+    st.markdown("### 🇮🇩 Indonesia Plumbing & Asset Mirror (Modul 5)")
+    if not df_id.empty:
+        latest_id = df_id.iloc[-1]
+        c_id1, c_id2, c_id3, c_id4 = st.columns(4)
+        c_id1.metric("USD/IDR Spot", f"Rp {latest_id['USD_IDR']:,.0f}", f"{latest_id['USD_IDR_20D_Pct']:+.2f}% (20D)", delta_color="inverse")
+        c_id2.metric("IHSG / Big 4 Banks", f"{latest_id['IHSG']:,.0f}", f"Banks 20D: {latest_id['Big4_Banks_20D_Pct']:+.2f}%")
+        c_id3.metric("Spread SBN 10Y - UST 10Y", f"{latest_id['Spread_SBN10Y_UST10Y_bps']:+.1f} bps", f"Slope 20Y-5Y: {latest_id['Slope_20Y_vs_5Y_bps']:+.1f} bps")
+        c_id4.metric("Foreign Flow Pressure Index", f"{latest_id['Foreign_Flow_Pressure_Idx']:.1f} / 100")
+
+        st.warning(f"**🧭 Postur Taktis Indonesia:** {latest_id['Indonesia_Posture']}")
+
+        col_chart, col_sim = st.columns([1.2, 1])
+        with col_chart:
+            st.subheader("📈 Struktur Kurva Suku Bunga & SBN Indonesia (%)")
+            curve_df = pd.DataFrame({
+                "Tenor": ["1. BI-Rate", "2. SRBI 12M", "3. SBN 5Y", "4. SBN 10Y", "5. SBN 20Y"],
+                "Yield (%)": [
+                    latest_id["BI_Rate"],
+                    latest_id["SRBI_12M"],
+                    latest_id["SBN_5Y"],
+                    latest_id["SBN_10Y"],
+                    latest_id["SBN_20Y"],
+                ]
+            })
+            fig_curve = px.line(curve_df, x="Tenor", y="Yield (%)", markers=True)
+            fig_curve.update_layout(height=320, margin=dict(l=10, r=10, t=20, b=10))
+            st.plotly_chart(fig_curve, use_container_width=True)
+
+        with col_sim:
+            st.subheader("🎛️ What-If Simulator: Spread & FFPI")
+            sim_sbn10 = st.slider("Simulasi Yield SBN 10Y (%)", 5.50, 10.50, float(latest_id["SBN_10Y"]), 0.05)
+            sim_ust10 = st.slider("Simulasi Yield UST 10Y (%)", 3.00, 6.50, 4.99, 0.05)
+            sim_dxy = st.slider("Simulasi Indeks DXY", 95.0, 135.0, 125.2, 0.5)
+
+            sim_spread = round((sim_sbn10 - sim_ust10) * 100, 1)
+            sim_score = 35.0 + (22.0 if sim_spread < 250 else (12.0 if sim_spread < 325 else -5.0))
+            sim_score += 18.0 if sim_dxy >= 122.0 else (10.0 if sim_dxy >= 115.0 else 0.0)
+            sim_score += 25.0
+            sim_ffpi = max(0.0, min(100.0, sim_score))
+
+            st.metric("Simulasi Spread SBN10Y - UST10Y", f"{sim_spread:+.1f} bps")
+            st.metric("Simulasi FFPI Score", f"{sim_ffpi:.1f} / 100")
+    else:
+        st.info("Data Modul 5 (`indonesia_mirror_daily.csv`) belum tersedia.")
+
+with tab3:
+    st.markdown("### 🎙️ AI Central Bank Rhetoric & Liquidity Plumbing (Modul 8)")
+    if not df_rhet.empty:
+        latest_rhet = df_rhet.iloc[-1]
+        col_r1, col_r2, col_r3, col_r4 = st.columns(4)
+        col_r1.metric("Skor Retorika Global", f"{latest_rhet['Weighted_Rhetoric_Score']:+.2f}")
+        col_r2.metric("Ref. Skor Simpul A", f"{latest_rhet['Simpul_A_Reference']:+.3f}")
+        col_r3.metric("Fed / BoJ / ECB", f"{latest_rhet['Score_FED']:+.1f} / {latest_rhet['Score_BOJ']:+.1f} / {latest_rhet['Score_ECB']:+.1f}")
+        col_r4.metric("US Treasury / BI", f"{latest_rhet['Score_UST']:+.1f} / {latest_rhet['Score_BI']:+.1f}")
+
+        st.info(f"**⚖️ Status Divergensi:** {latest_rhet['Divergence_Status']}  \n**🧠 Catatan Analisis:** {latest_rhet['AI_Summary']}")
+
+        inst_df = pd.DataFrame({
+            "Institusi": ["Federal Reserve (40%)", "Bank of Japan (20%)", "ECB (15%)", "US Treasury (15%)", "Bank Indonesia (10%)"],
+            "Skor": [
+                latest_rhet["Score_FED"],
+                latest_rhet["Score_BOJ"],
+                latest_rhet["Score_ECB"],
+                latest_rhet["Score_UST"],
+                latest_rhet["Score_BI"],
+            ]
+        })
+        fig_inst = px.bar(inst_df, x="Institusi", y="Skor", title="Skor Retorika per Institusi (-100 Dovish / +100 Hawkish)")
+        fig_inst.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
+        st.plotly_chart(fig_inst, use_container_width=True)
+
+        if not df_det.empty:
+            st.subheader("📰 Rilis Kebijakan & Fiskal Terbaru yang Terdeteksi")
+            st.dataframe(df_det[["Date", "Source_Name", "Title", "Item_Score", "Matched_Terms"]], use_container_width=True, hide_index=True)
+    else:
+        st.info("Data Modul 8 (`rhetoric_signals.csv`) belum tersedia.")
+with tab4:
+    st.markdown("### 🎯 Self-Auditing Prediction Tracker (Modul 9)")
+    if not df_asum.empty:
+        lat_a = df_asum.iloc[-1]
+        ca1, ca2, ca3, ca4 = st.columns(4)
+        ca1.metric("Total Prediksi Tercatat", f"{int(lat_a['Total_Predictions'])}")
+        ca2.metric("Sudah Jatuh Tempo (Settled)", f"{int(lat_a['Settled_Count'])}", delta=f"Pending: {int(lat_a['Pending_Count'])}")
+        ca3.metric("Overall Hit Rate", f"{lat_a['Overall_Hit_Rate_Pct']:.1f}%")
+        ca4.metric("Mean Brier Score", f"{lat_a['Mean_Brier_Score']:.4f}")
+
+        st.success(f"**🩺 Status Kesehatan Model:** {lat_a['Model_Health_Status']}")
+
+        if not df_led.empty:
+            settled_df = df_led[df_led["Audit_Status"] == "SETTLED"]
+            if not settled_df.empty:
+                st.subheader("📊 Akurasi (Hit Rate %) per Target Prediksi")
+                by_metric = (settled_df.groupby("Target_Metric")["Is_Hit"].mean() * 100.0).reset_index()
+                by_metric.columns = ["Target_Metric", "Hit_Rate_Pct"]
+                fig_aud = px.bar(by_metric, x="Target_Metric", y="Hit_Rate_Pct")
+                fig_aud.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
+                st.plotly_chart(fig_aud, use_container_width=True)
+
+            st.subheader("📒 Buku Besar Audit Prediksi Terbaru")
+            st.dataframe(df_led.tail(25).iloc[::-1], use_container_width=True, hide_index=True)
+    else:
+        st.info("Data Modul 9 (`prediction_audit_summary.csv`) belum tersedia.")
+
+with tab5:
     st.markdown("### 🤖 Deteksi Mutasi Rezim Laten & Sensor Anomali Struktural")
     if not df_ml.empty:
         if "Anomaly_Alert" in df_ml.columns:
@@ -327,11 +438,11 @@ with tab2:
         st.plotly_chart(fig_ml, use_container_width=True)
         st.dataframe(df_ml.tail(10), use_container_width=True)
 
-with tab3:
+with tab6:
     if not df_backtest.empty:
         st.dataframe(df_backtest, use_container_width=True)
 
-with tab4:
+with tab7:
     if not df_raw.empty:
         num_cols = df_raw.select_dtypes(include="number").columns.tolist()
         selected_series = st.multiselect("Pilih Seri Indikator:", num_cols, default=num_cols[:2] if len(num_cols) >= 2 else num_cols)
@@ -340,7 +451,7 @@ with tab4:
             fig_raw.update_layout(height=380, margin=dict(l=10, r=10, t=40, b=10))
             st.plotly_chart(fig_raw, use_container_width=True)
 
-with tab5:
+with tab8:
     pilihan_kamus = st.selectbox("Pilih Kamus Data:", ["Simpul A (96 Mekanisme Pipa)", "Simpul B (24 Aset Global)", "Simpul C (24 Makro & Feedback)"])
     file_map = {
         "Simpul A (96 Mekanisme Pipa)": "data/dictionary/Kamus_Data_Conks_Simpul_A_Clean.csv",
@@ -351,7 +462,7 @@ with tab5:
     if not df_dict.empty:
         st.dataframe(df_dict, use_container_width=True)
 
-with tab6:
+with tab9:
     sop_table = pd.DataFrame([
         {
             "Rezim Sistem": "1. Liquidity Squeeze & Stagflation Lite",
@@ -379,139 +490,3 @@ with tab6:
         }
     ])
     st.dataframe(sop_table, use_container_width=True)
-# ==============================================================================
-# MODUL 8: CENTRAL BANK RHETORIC & PLUMBING DIVERGENCE MONITOR
-# ==============================================================================
-st.markdown("---")
-st.header("🎙️ Modul 8: AI Central Bank Rhetoric & Liquidity Plumbing")
-
-rhetoric_summary_path = "data/output/rhetoric_signals.csv"
-rhetoric_detail_path = "data/output/rhetoric_headlines_latest.csv"
-
-if os.path.exists(rhetoric_summary_path):
-    df_rhet = pd.read_csv(rhetoric_summary_path)
-    if not df_rhet.empty:
-        latest_rhet = df_rhet.iloc[-1]
-
-        col_r1, col_r2, col_r3, col_r4 = st.columns(4)
-        with col_r1:
-            st.metric(
-                label="Skor Retorika Global",
-                value=f"{latest_rhet['Weighted_Rhetoric_Score']:+.2f}",
-                help="Rentang -100 (Sangat Dovish / Inject) hingga +100 (Sangat Hawkish / Drain)"
-            )
-        with col_r2:
-            st.metric(
-                label="Ref. Skor Simpul A",
-                value=f"{latest_rhet['Simpul_A_Reference']:+.3f}",
-                help="Realitas likuiditas pipa moneter dari Modul 1"
-            )
-        with col_r3:
-            st.metric(
-                label="Fed / BoJ / ECB",
-                value=f"{latest_rhet['Score_FED']:+.0f} / {latest_rhet['Score_BOJ']:+.0f} / {latest_rhet['Score_ECB']:+.0f}"
-            )
-        with col_r4:
-            st.metric(
-                label="US Treasury / BI",
-                value=f"{latest_rhet['Score_UST']:+.0f} / {latest_rhet['Score_BI']:+.0f}"
-            )
-
-        st.info(f"**⚖️ Status Divergensi:** {latest_rhet['Divergence_Status']}  \n**🧠 Catatan Analisis:** {latest_rhet['AI_Summary']}")
-
-        # Grafik Perbandingan Skor Per Institusi
-        inst_df = pd.DataFrame({
-            "Institusi": ["Federal Reserve (40%)", "Bank of Japan (20%)", "ECB (15%)", "US Treasury (15%)", "Bank Indonesia (10%)"],
-            "Skor": [
-                latest_rhet["Score_FED"],
-                latest_rhet["Score_BOJ"],
-                latest_rhet["Score_ECB"],
-                latest_rhet["Score_UST"],
-                latest_rhet["Score_BI"],
-            ]
-        })
-        st.bar_chart(inst_df.set_index("Institusi"))
-
-        # Tabel Rilis & Skor Leksikal Terbaru
-        if os.path.exists(rhetoric_detail_path):
-            df_det = pd.read_csv(rhetoric_detail_path)
-            if not df_det.empty:
-                st.subheader("📰 Rilis Kebijakan & Fiskal Terbaru yang Terdeteksi")
-                st.dataframe(df_det[["Date", "Source_Name", "Title", "Item_Score", "Matched_Terms"]], use_container_width=True)
-            else:
-                st.caption("Belum ada rilis moneter/fiskal baru yang masuk filter pada siklus tarikan terakhir.")
-else:
-    st.warning("Data Modul 8 (`rhetoric_signals.csv`) belum tersedia. Jalankan workflow GitHub Actions terlebih dahulu.")
-# ==============================================================================
-# MODUL 5: INDONESIA PLUMBING & ASSET MIRROR
-# ==============================================================================
-st.markdown("---")
-st.header("🇮🇩 Modul 5: Indonesia Plumbing & Asset Mirror")
-
-id_mirror_path = "data/output/indonesia_mirror_daily.csv"
-
-if os.path.exists(id_mirror_path):
-    df_id = pd.read_csv(id_mirror_path)
-    if not df_id.empty:
-        latest_id = df_id.iloc[-1]
-
-        c_id1, c_id2, c_id3, c_id4 = st.columns(4)
-        with c_id1:
-            st.metric(
-                label="USD/IDR Spot",
-                value=f"Rp {latest_id['USD_IDR']:,.0f}",
-                delta=f"{latest_id['USD_IDR_20D_Pct']:+.2f}% (20D)",
-                delta_color="inverse"
-            )
-        with c_id2:
-            st.metric(
-                label="IHSG / Big 4 Banks",
-                value=f"{latest_id['IHSG']:,.0f}",
-                delta=f"Banks 20D: {latest_id['Big4_Banks_20D_Pct']:+.2f}%"
-            )
-        with c_id3:
-            st.metric(
-                label="Spread SBN 10Y - UST 10Y",
-                value=f"{latest_id['Spread_SBN10Y_UST10Y_bps']:+.1f} bps",
-                delta=f"Slope 20Y-5Y: {latest_id['Slope_20Y_vs_5Y_bps']:+.1f} bps"
-            )
-        with c_id4:
-            st.metric(
-                label="Foreign Flow Pressure Index",
-                value=f"{latest_id['Foreign_Flow_Pressure_Idx']:.1f} / 100",
-                help="0 = Arus Masuk Kuat (Risk-On), 100 = Tekanan Outflow Ekstrem (Defensive)"
-            )
-
-        st.warning(f"**🧭 Postur Taktis Indonesia:** {latest_id['Indonesia_Posture']}")
-
-        col_chart, col_sim = st.columns([1.2, 1])
-        with col_chart:
-            st.subheader("📈 Struktur Kurva Suku Bunga & SBN Indonesia (%)")
-            curve_df = pd.DataFrame({
-                "Tenor": ["1. BI-Rate", "2. SRBI 12M", "3. SBN 5Y", "4. SBN 10Y", "5. SBN 20Y"],
-                "Yield (%)": [
-                    latest_id["BI_Rate"],
-                    latest_id["SRBI_12M"],
-                    latest_id["SBN_5Y"],
-                    latest_id["SBN_10Y"],
-                    latest_id["SBN_20Y"],
-                ]
-            }).set_index("Tenor")
-            st.line_chart(curve_df)
-
-        with col_sim:
-            st.subheader("🎛️ What-If Simulator: Spread & FFPI")
-            sim_sbn10 = st.slider("Simulasi Yield SBN 10Y (%)", 5.50, 10.50, float(latest_id["SBN_10Y"]), 0.05)
-            sim_ust10 = st.slider("Simulasi Yield UST 10Y (%)", 3.00, 6.50, 4.99, 0.05)
-            sim_dxy = st.slider("Simulasi Indeks DXY", 95.0, 135.0, 125.2, 0.5)
-
-            sim_spread = round((sim_sbn10 - sim_ust10) * 100, 1)
-            sim_score = 35.0 + (22.0 if sim_spread < 250 else (12.0 if sim_spread < 325 else -5.0))
-            sim_score += 18.0 if sim_dxy >= 122.0 else (10.0 if sim_dxy >= 115.0 else 0.0)
-            sim_score += 25.0  # Baseline stres Simpul A & ML State 4
-            sim_ffpi = max(0.0, min(100.0, sim_score))
-
-            st.metric("Simulasi Spread SBN10Y - UST10Y", f"{sim_spread:+.1f} bps")
-            st.metric("Simulasi FFPI Score", f"{sim_ffpi:.1f} / 100")
-else:
-    st.info("Data Modul 5 (`indonesia_mirror_daily.csv`) belum tersedia. Jalankan workflow GitHub Actions terlebih dahulu.")
