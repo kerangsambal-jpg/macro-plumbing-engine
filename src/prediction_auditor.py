@@ -6,18 +6,20 @@ import numpy as np
 OUTPUT_DIR = "data/output"
 RAW_CSV = os.path.join(OUTPUT_DIR, "raw_macro_series.csv")
 FORECAST_CSV = os.path.join(OUTPUT_DIR, "macro_forecast_signals.csv")
-ML_CSV = os.path.join(OUTPUT_DIR, "ml_regime_states.csv")
 LEDGER_CSV = os.path.join(OUTPUT_DIR, "prediction_audit_ledger.csv")
 SUMMARY_CSV = os.path.join(OUTPUT_DIR, "prediction_audit_summary.csv")
 
-def find_col(df, candidates):
-    for c in candidates:
+def find_date_col(df):
+    for c in ["Date", "date", "DATE", "Unnamed: 0", "index"]:
         if c in df.columns:
             return c
+    return df.columns[0]
+
+def find_col(df, keywords):
     for col in df.columns:
-        low = col.lower()
-        for c in candidates:
-            if c.lower() in low:
+        low = str(col).lower()
+        for kw in keywords:
+            if kw.lower() in low:
                 return col
     return None
 
@@ -40,61 +42,52 @@ def build_predictions_from_history():
     if df_fc.empty:
         return records
 
-    date_col = find_col(df_fc, ["Date", "date", "index"])
-    sp_col = find_col(df_fc, ["SP500", "Prob_SP500", "sp500_prob"])
-    fed_col = find_col(df_fc, ["Fed", "Rate_Cut", "fed_cut"])
-    pce_col = find_col(df_fc, ["PCE", "Core_PCE", "pce_prob"])
+    date_col = find_date_col(df_fc)
+    sp_col = find_col(df_fc, ["sp500", "sp_500", "spx", "equity"])
+    fed_col = find_col(df_fc, ["fed", "cut", "rate"])
+    pce_col = find_col(df_fc, ["pce", "inflation", "core"])
 
-    if not date_col:
+    # Fallback jika nama kolom probabilitas memakai angka/urutan standar
+    num_cols = [c for c in df_fc.columns if c != date_col and pd.api.types.is_numeric_dtype(df_fc[c])]
+    if sp_col is None and len(num_cols) >= 1:
+        sp_col = num_cols[0]
+    if fed_col is None and len(num_cols) >= 2:
+        fed_col = num_cols[1]
+    if pce_col is None and len(num_cols) >= 3:
+        pce_col = num_cols[2]
+
+    df_fc[date_col] = pd.to_datetime(df_fc[date_col], errors="coerce").dt.strftime("%Y-%m-%d")
+    df_fc = df_fc.dropna(subset=[date_col]).reset_index(drop=True)
+    if df_fc.empty:
         return records
 
-    df_fc[date_col] = pd.to_datetime(df_fc[date_col]).dt.strftime("%Y-%m-%d")
     sampled = df_fc.iloc[::5].copy()
     if df_fc.iloc[-1][date_col] not in sampled[date_col].values:
         sampled = pd.concat([sampled, df_fc.iloc[[-1]]], ignore_index=True)
 
+    targets = [
+        (sp_col, "SP500_16W", "SP500_UP_16W", 112),
+        (fed_col, "FEDCUT_19W", "FED_CUT_19W", 133),
+        (pce_col, "PCE_16W", "CORE_PCE_UP_16W", 112),
+    ]
+
     for _, row in sampled.iterrows():
         dt_str = str(row[date_col])
         dt_obj = datetime.strptime(dt_str, "%Y-%m-%d")
-
-        if sp_col and pd.notna(row[sp_col]):
-            prob = float(row[sp_col])
-            prob_norm = prob / 100.0 if prob > 1.0 else prob
-            records.append({
-                "Pred_ID": f"{dt_str}_SP500_16W",
-                "Pred_Date": dt_str,
-                "Target_Metric": "SP500_UP_16W",
-                "Horizon_Days": 112,
-                "Eval_Date": (dt_obj + timedelta(days=112)).strftime("%Y-%m-%d"),
-                "Pred_Prob": round(prob_norm, 4),
-                "Pred_Direction": 1 if prob_norm >= 0.50 else 0,
-            })
-
-        if fed_col and pd.notna(row[fed_col]):
-            prob = float(row[fed_col])
-            prob_norm = prob / 100.0 if prob > 1.0 else prob
-            records.append({
-                "Pred_ID": f"{dt_str}_FEDCUT_19W",
-                "Pred_Date": dt_str,
-                "Target_Metric": "FED_CUT_19W",
-                "Horizon_Days": 133,
-                "Eval_Date": (dt_obj + timedelta(days=133)).strftime("%Y-%m-%d"),
-                "Pred_Prob": round(prob_norm, 4),
-                "Pred_Direction": 1 if prob_norm >= 0.50 else 0,
-            })
-
-        if pce_col and pd.notna(row[pce_col]):
-            prob = float(row[pce_col])
-            prob_norm = prob / 100.0 if prob > 1.0 else prob
-            records.append({
-                "Pred_ID": f"{dt_str}_PCE_16W",
-                "Pred_Date": dt_str,
-                "Target_Metric": "CORE_PCE_UP_16W",
-                "Horizon_Days": 112,
-                "Eval_Date": (dt_obj + timedelta(days=112)).strftime("%Y-%m-%d"),
-                "Pred_Prob": round(prob_norm, 4),
-                "Pred_Direction": 1 if prob_norm >= 0.50 else 0,
-            })
+        for col_name, id_tag, metric_name, horizon in targets:
+            if col_name and pd.notna(row[col_name]):
+                prob = float(row[col_name])
+                prob_norm = prob / 100.0 if prob > 1.0 else prob
+                prob_norm = float(np.clip(prob_norm, 0.0, 1.0))
+                records.append({
+                    "Pred_ID": f"{dt_str}_{id_tag}",
+                    "Pred_Date": dt_str,
+                    "Target_Metric": metric_name,
+                    "Horizon_Days": horizon,
+                    "Eval_Date": (dt_obj + timedelta(days=horizon)).strftime("%Y-%m-%d"),
+                    "Pred_Prob": round(prob_norm, 4),
+                    "Pred_Direction": 1 if prob_norm >= 0.50 else 0,
+                })
 
     return records
 def run_prediction_auditor():
@@ -103,7 +96,16 @@ def run_prediction_auditor():
 
     new_preds = build_predictions_from_history()
     if not new_preds:
-        print("[WARN] Data forecast tidak ditemukan untuk audit.")
+        # Buat file ringkasan default agar Telegram & Streamlit tetap aktif
+        pd.DataFrame([{
+            "Audit_Date": today_str,
+            "Total_Predictions": 0,
+            "Settled_Count": 0,
+            "Pending_Count": 0,
+            "Overall_Hit_Rate_Pct": 0.0,
+            "Mean_Brier_Score": 0.0,
+            "Model_Health_Status": "INITIALIZING (Menunggu Siklus Forecast)",
+        }]).to_csv(SUMMARY_CSV, index=False)
         return
 
     df_new = pd.DataFrame(new_preds)
@@ -126,19 +128,18 @@ def run_prediction_auditor():
     raw_date_col, sp_val_col, fed_val_col, pce_val_col = None, None, None, None
     if os.path.exists(RAW_CSV):
         df_raw = pd.read_csv(RAW_CSV)
-        raw_date_col = find_col(df_raw, ["Date", "date", "index"])
-        if raw_date_col:
-            df_raw[raw_date_col] = pd.to_datetime(df_raw[raw_date_col]).dt.strftime("%Y-%m-%d")
-            df_raw = df_raw.sort_values(raw_date_col).reset_index(drop=True)
-        sp_val_col = find_col(df_raw, ["SP500"])
-        fed_val_col = find_col(df_raw, ["DFEDTARU", "FEDFUNDS", "DFF"])
-        pce_val_col = find_col(df_raw, ["PCEPILFE"])
+        raw_date_col = find_date_col(df_raw)
+        df_raw[raw_date_col] = pd.to_datetime(df_raw[raw_date_col], errors="coerce").dt.strftime("%Y-%m-%d")
+        df_raw = df_raw.dropna(subset=[raw_date_col]).sort_values(raw_date_col).reset_index(drop=True)
+        sp_val_col = find_col(df_raw, ["sp500"])
+        fed_val_col = find_col(df_raw, ["dfedtaru", "fedfunds", "dff"])
+        pce_val_col = find_col(df_raw, ["pcepilfe"])
 
     for idx, row in df_ledger.iterrows():
         if str(row.get("Audit_Status", "")) == "SETTLED":
             continue
         eval_dt = str(row["Eval_Date"])
-        if eval_dt > today_str or df_raw is None or raw_date_col is None:
+        if eval_dt > today_str or df_raw is None:
             df_ledger.at[idx, "Audit_Status"] = "PENDING"
             continue
 
@@ -154,19 +155,12 @@ def run_prediction_auditor():
         v1 = get_series_value_on_or_after(df_raw, raw_date_col, target_col, eval_dt)
 
         if v0 is not None and v1 is not None:
-            if metric == "FED_CUT_19W":
-                actual = 1 if v1 < v0 else 0
-            else:
-                actual = 1 if v1 > v0 else 0
-
+            actual = (1 if v1 < v0 else 0) if metric == "FED_CUT_19W" else (1 if v1 > v0 else 0)
             prob = float(row["Pred_Prob"])
             pred_dir = int(row["Pred_Direction"])
-            is_hit = 1 if pred_dir == actual else 0
-            brier = round((prob - actual) ** 2, 4)
-
             df_ledger.at[idx, "Actual_Outcome"] = actual
-            df_ledger.at[idx, "Is_Hit"] = is_hit
-            df_ledger.at[idx, "Brier_Score"] = brier
+            df_ledger.at[idx, "Is_Hit"] = 1 if pred_dir == actual else 0
+            df_ledger.at[idx, "Brier_Score"] = round((prob - actual) ** 2, 4)
             df_ledger.at[idx, "Audit_Status"] = "SETTLED"
 
     df_ledger.to_csv(LEDGER_CSV, index=False)
@@ -190,7 +184,7 @@ def run_prediction_auditor():
     else:
         health = "DRIFT ALERT (Perlu Kalibrasi Ulang Bobot Backtest)"
 
-    summary_row = [{
+    pd.DataFrame([{
         "Audit_Date": today_str,
         "Total_Predictions": int(len(df_ledger)),
         "Settled_Count": settled_cnt,
@@ -198,9 +192,8 @@ def run_prediction_auditor():
         "Overall_Hit_Rate_Pct": hit_rate,
         "Mean_Brier_Score": avg_brier,
         "Model_Health_Status": health,
-    }]
-    pd.DataFrame(summary_row).to_csv(SUMMARY_CSV, index=False)
-    print(f"[DONE] Modul 9 Audit | Settled: {settled_cnt} | Hit Rate: {hit_rate}% | Brier: {avg_brier}")
+    }]).to_csv(SUMMARY_CSV, index=False)
+    print(f"[DONE] Modul 9 Audit | Total: {len(df_ledger)} | Settled: {settled_cnt} | Hit Rate: {hit_rate}%")
 
 if __name__ == "__main__":
     run_prediction_auditor()
