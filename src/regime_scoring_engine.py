@@ -208,10 +208,6 @@ def evaluate_regimes(df):
     ml_conf = 0.0
     ml_stress = 0.0
     ml_text = ""
-        ml_label = ""
-    ml_conf = 0.0
-    ml_stress = 0.0
-    ml_text = ""
     if os.path.exists(ML_INPUT):
         try:
             df_ml = pd.read_csv(ML_INPUT)
@@ -226,8 +222,6 @@ def evaluate_regimes(df):
                     f"• Peluang Rezim Stres Laten: `{ml_stress}%`\n"
                     f"• Sensor Struktural: `{anom_txt}`"
                 )
-        except Exception as e:
-            print(f"[WARN] Gagal membaca output ML Modul 6: {e}")
         except Exception as e:
             print(f"[WARN] Gagal membaca output ML Modul 6: {e}")
 
