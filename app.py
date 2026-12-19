@@ -88,6 +88,7 @@ df_forecast = load_csv("data/output/macro_forecast_signals.csv")
 df_regime = load_csv("data/output/regime_scores_daily.csv")
 df_raw = load_csv("data/output/raw_macro_series.csv")
 df_backtest = load_csv("data/output/backtest_lead_lag_results.csv")
+df_ml = load_csv("data/output/ml_regime_states.csv")
 
 if not df_regime.empty and "SOP_Regime" in df_regime.columns and "SOP_Action" in df_regime.columns:
     latest_sop_regime = df_regime["SOP_Regime"].dropna().iloc[-1]
@@ -131,7 +132,8 @@ if not df_regime.empty:
     with st.expander("Lihat Tabel Skor Rezim Terbaru"):
         st.dataframe(df_regime.tail(10), use_container_width=True)
 
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    "🤖 ML Regime (Modul 6)",
     "🧪 Simulator & Kalender (Modul 7)",
     "📊 Backtest Lead-Lag",
     "📈 Eksplorasi Seri",
@@ -140,6 +142,29 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 with tab1:
+    st.markdown("### 🤖 Deteksi Mutasi Rezim Laten (Gaussian Mixture Model)")
+    if not df_ml.empty:
+        c_ml1, c_ml2, c_ml3 = st.columns(3)
+        c_ml1.metric("Klaster ML Hari Ini", df_ml["ML_Regime_Label"].iloc[-1].split(":")[0], f"Confidence: {df_ml['ML_Confidence_Pct'].iloc[-1]}%")
+        c_ml2.metric("Peluang Rezim Stres Laten", f"{df_ml['ML_Stress_Regime_Prob_Pct'].iloc[-1]}%", "Waspada jika > 60%")
+        c_ml3.info(f"**Status Transisi:** {df_ml['ML_Regime_Shift'].iloc[-1]}")
+
+        d_ml_col = df_ml.columns[0]
+        df_ml[d_ml_col] = pd.to_datetime(df_ml[d_ml_col], errors="coerce")
+        fig_ml = px.area(
+            df_ml.tail(250),
+            x=d_ml_col,
+            y="ML_Stress_Regime_Prob_Pct",
+            title="Evolusi Probabilitas Rezim Stres Laten (250 Hari Bursa Terakhir)"
+        )
+        fig_ml.add_hline(y=60, line_dash="dash", line_color="red")
+        fig_ml.update_layout(height=340, margin=dict(l=10, r=10, t=40, b=10))
+        st.plotly_chart(fig_ml, use_container_width=True)
+        st.dataframe(df_ml.tail(10), use_container_width=True)
+    else:
+        st.info("Data `ml_regime_states.csv` akan otomatis muncul setelah workflow harian dijalankan.")
+
+with tab2:
     st.markdown("### 🗓️ Radar Katup Likuiditas AS (35 Hari ke Depan)")
     df_cal = get_calendar_table(days_ahead=35)
     if not df_cal.empty:
@@ -197,11 +222,11 @@ with tab1:
     else:
         st.success("✅ **HASIL SIMULASI: ZONA AMAN.** Penyangga likuiditas sistemik kembali di atas 11.8%.")
 
-with tab2:
+with tab3:
     if not df_backtest.empty:
         st.dataframe(df_backtest, use_container_width=True)
 
-with tab3:
+with tab4:
     if not df_raw.empty:
         num_cols = df_raw.select_dtypes(include="number").columns.tolist()
         selected_series = st.multiselect("Pilih Seri Indikator:", num_cols, default=num_cols[:2] if len(num_cols) >= 2 else num_cols)
@@ -210,7 +235,7 @@ with tab3:
             fig_raw.update_layout(height=380, margin=dict(l=10, r=10, t=40, b=10))
             st.plotly_chart(fig_raw, use_container_width=True)
 
-with tab4:
+with tab5:
     pilihan_kamus = st.selectbox("Pilih Kamus Data:", ["Simpul A (96 Mekanisme Pipa)", "Simpul B (24 Aset Global)", "Simpul C (24 Makro & Feedback)"])
     file_map = {
         "Simpul A (96 Mekanisme Pipa)": "data/dictionary/Kamus_Data_Conks_Simpul_A_Clean.csv",
@@ -221,7 +246,7 @@ with tab4:
     if not df_dict.empty:
         st.dataframe(df_dict, use_container_width=True)
 
-with tab5:
+with tab6:
     sop_table = pd.DataFrame([
         {"Rezim Sistem": "1. Liquidity Squeeze & Stagflation Lite", "Kondisi Simpul A-B-C": "A: MERAH, B: MERAH, C: HIJAU (Cadangan ~11.4%, HY > 3.8%)", "Sinyal Modul 3": "S&P 500 < 35%, Fed Cut < 30%, Core PCE > 70%", "Fokus Alokasi Aset": "Defensif & lindung nilai inflasi: kurangi leverage ekuitas, pegang kas berbunga tinggi (T-Bills/SRBI) & komoditas/emas, hindari long-duration."},
         {"Rezim Sistem": "2. Plumbing Break & Fed Rescue (RMP / Pivot)", "Kondisi Simpul A-B-C": "A: MERAH EKSTREM (Cadangan <= 11.0%, SOFR-IORB >= +8 bps), B: MERAH", "Sinyal Modul 3": "Fed Cut > 60% (Repo Veto / US Labor Trigger >= 0.50%)", "Fokus Alokasi Aset": "Akumulasi bertahap obligasi pemerintah tenor menengah-panjang (UST/SUN) dan emas menjelang injeksi likuiditas darurat RMP/SRF."},
