@@ -14,7 +14,6 @@ ML_CSV = os.path.join(OUTPUT_DIR, "ml_regime_states.csv")
 RHETORIC_CSV = os.path.join(OUTPUT_DIR, "rhetoric_signals.csv")
 ID_MIRROR_CSV = os.path.join(OUTPUT_DIR, "indonesia_mirror_daily.csv")
 
-# Ticker Yahoo Finance untuk aset inti Indonesia
 YF_TICKERS = {
     "USDIDR": "IDR=X",
     "IHSG": "%5EJKSE",
@@ -40,14 +39,13 @@ def load_indonesia_curve():
                 loaded = json.load(f)
                 default_cfg.update(loaded)
         except Exception as e:
-            print(f"[WARN] Gagal membaca {CONFIG_PATH}, memakai default: {e}")
+            print(f"[WARN] Gagal membaca {CONFIG_PATH}: {e}")
     return default_cfg
 
 def fetch_yahoo_series(encoded_ticker, range_str="6mo"):
     host = "query1" + "." + "finance" + "." + "yahoo" + "." + "com"
     path = "/v8/finance/chart/" + encoded_ticker
     url = "https://" + host + path + "?range=" + range_str + "&interval=1d"
-
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -62,8 +60,7 @@ def fetch_yahoo_series(encoded_ticker, range_str="6mo"):
         data = json.loads(resp.read().decode("utf-8"))
         res = data["chart"]["result"][0]
         closes = res["indicators"]["quote"][0]["close"]
-        clean = [float(x) for x in closes if x is not None]
-        return clean
+        return [float(x) for x in closes if x is not None]
 def get_global_anchors():
     anchors = {
         "UST_10Y": 4.99,
@@ -113,16 +110,11 @@ def get_global_anchors():
     return anchors
 
 def compute_ffpi_and_posture(curve, anchors, usdidr_chg_20d, big4_chg_20d):
-    # 1. Spread SBN 10Y vs UST 10Y (dalam bps)
     spread_10y_bps = round((curve["sbn_10y"] - anchors["UST_10Y"]) * 100, 1)
-
-    # 2. Kemiringan Kurva Domestik (bps)
     front_slope_bps = round((curve["sbn_5y"] - curve["srbi_12m"]) * 100, 1)
     long_slope_bps = round((curve["sbn_20y"] - curve["sbn_5y"]) * 100, 1)
 
-    # 3. Kalkulasi Foreign Flow Pressure Index (FFPI: 0 = Aman/Inflow, 100 = Tekanan Outflow Ekstrem)
     score = 35.0
-    # Tekanan dari penyempitan spread SBN-UST (< 320 bps mulai sensitif)
     if spread_10y_bps < 250:
         score += 22.0
     elif spread_10y_bps < 325:
@@ -130,19 +122,16 @@ def compute_ffpi_and_posture(curve, anchors, usdidr_chg_20d, big4_chg_20d):
     else:
         score -= 5.0
 
-    # Tekanan dari penguatan DXY global
     if anchors["DXY"] >= 122.0:
         score += 18.0
     elif anchors["DXY"] >= 115.0:
         score += 10.0
 
-    # Tekanan dari rezim likuiditas AS & ML State 4
     if anchors["Simpul_A"] <= -1.0:
         score += 12.0
     if "4" in anchors["ML_State"]:
         score += 13.0
 
-    # Tekanan dari pelemahan Rupiah & saham Big 4 Banks (proksi outflow asing)
     if usdidr_chg_20d > 1.5:
         score += 8.0
     if big4_chg_20d < -4.0:
@@ -150,7 +139,6 @@ def compute_ffpi_and_posture(curve, anchors, usdidr_chg_20d, big4_chg_20d):
 
     ffpi = round(float(np.clip(score, 0, 100)), 1)
 
-    # 4. Penentuan Postur Taktis Indonesia
     if ffpi >= 75:
         posture = "DEFENSIVE CASH & SRBI (Proteksi Maksimal: Parkir di SRBI/RDPU & Emas, Hindari Durasi Panjang)"
     elif ffpi >= 55:
