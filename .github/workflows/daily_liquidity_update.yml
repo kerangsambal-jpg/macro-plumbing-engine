@@ -29,69 +29,33 @@ jobs:
       - name: Run Module 1 & 2 Fetch API Data
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-        run: |
-          python src/fetch_api_data.py
+        run: python src/fetch_api_data.py
 
       - name: Run Module 3 Forecasting Engine
-        run: |
-          python src/forecasting_engine.py
+        run: python src/forecasting_engine.py
 
       - name: Run Module 6 ML Regime & Dark Matter Engine
-        run: |
-          python src/ml_regime_engine.py
+        run: python src/ml_regime_engine.py
 
       - name: Run Module 1 Regime Scoring & Telegram SOP Report
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          python src/regime_scoring_engine.py
+        run: python src/regime_scoring_engine.py
 
-      - name: Run Module 8 Central Bank Rhetoric & Divergence Engine
+      - name: Run Module 8 Central Bank Rhetoric Engine
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: |
-          python src/rhetoric_engine.py
+        run: python src/rhetoric_engine.py
 
-      - name: Run Module 5 Indonesia Plumbing & Asset Mirror
-        run: |
-          python src/indonesia_mirror_engine.py
-      - name: Send Module 8 & Module 5 Summary Alert to Telegram
+      - name: Run Module 5 Indonesia Plumbing Mirror
+        run: python src/indonesia_mirror_engine.py
+
+      - name: Send Module 8 & Module 5 Telegram Alert
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          python -c "
-          import os, urllib.request, urllib.parse, pandas as pd
-          token = os.environ.get('TELEGRAM_BOT_TOKEN', '')
-          chat_id = os.environ.get('TELEGRAM_CHAT_ID', '')
-          if token and chat_id:
-              parts = []
-              if os.path.exists('data/output/rhetoric_signals.csv'):
-                  r = pd.read_csv('data/output/rhetoric_signals.csv').iloc[-1]
-                  parts.append(
-                      f'🎙️ *MODUL 8: CENTRAL BANK RHETORIC & PLUMBING*\n'
-                      f'📊 Skor Retorika Global: *{r[\"Weighted_Rhetoric_Score\"]:+.2f}* (-100 Dovish / +100 Hawkish)\n'
-                      f'• Fed: {r[\"Score_FED\"]:+.1f} | BoJ: {r[\"Score_BOJ\"]:+.1f} | ECB: {r[\"Score_ECB\"]:+.1f} | UST: {r[\"Score_UST\"]:+.1f} | BI: {r[\"Score_BI\"]:+.1f}\n'
-                      f'⚖️ Divergensi: *{r[\"Divergence_Status\"]}*'
-                  )
-              if os.path.exists('data/output/indonesia_mirror_daily.csv'):
-                  m = pd.read_csv('data/output/indonesia_mirror_daily.csv').iloc[-1]
-                  parts.append(
-                      f'🇮🇩 *MODUL 5: INDONESIA PLUMBING MIRROR ({m[\"Date\"]})*\n'
-                      f'💵 USD/IDR: *Rp {m[\"USD_IDR\"]:,.0f}* ({m[\"USD_IDR_20D_Pct\"]:+.2f}% 20D) | Cadev: ${m[\"FX_Reserves_B\"]:.1f}B\n'
-                      f'📈 IHSG: *{m[\"IHSG\"]:,.0f}* ({m[\"IHSG_20D_Pct\"]:+.2f}% 20D) | Big4 Banks 20D: {m[\"Big4_Banks_20D_Pct\"]:+.2f}%\n'
-                      f'🏦 Kurva RI: BI-Rate {m[\"BI_Rate\"]:.2f}% | SRBI 12M {m[\"SRBI_12M\"]:.2f}% | SBN 5Y {m[\"SBN_5Y\"]:.2f}% | 10Y {m[\"SBN_10Y\"]:.2f}% | 20Y {m[\"SBN_20Y\"]:.2f}%\n'
-                      f'📐 Spread SBN10Y-UST10Y: *{m[\"Spread_SBN10Y_UST10Y_bps\"]:+.1f} bps* | Slope 20Y-5Y: {m[\"Slope_20Y_vs_5Y_bps\"]:+.1f} bps\n'
-                      f'🚨 Foreign Flow Pressure Index: *{m[\"Foreign_Flow_Pressure_Idx\"]:.1f}/100*\n'
-                      f'🧭 Postur RI: *{m[\"Indonesia_Posture\"]}*'
-                  )
-              if parts:
-                  msg = '\n\n'.join(parts)
-                  url = 'https://' + 'api.telegram.org/bot' + token + '/sendMessage'
-                  data = urllib.parse.urlencode({'chat_id': chat_id, 'text': msg, 'parse_mode': 'Markdown'}).encode()
-                  urllib.request.urlopen(url, data=data, timeout=15)
-          "
+        run: python src/telegram_modules_alert.py
 
       - name: Commit and Push Updated Data
         run: |
