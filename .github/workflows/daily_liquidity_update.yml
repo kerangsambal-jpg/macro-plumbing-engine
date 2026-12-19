@@ -1,7 +1,8 @@
-name: Daily Plumbing Asset & Macro Update
+name: Daily Macro Plumbing Liquidity Update
 
 on:
   schedule:
+    # Berjalan Senin - Jumat pukul 08:30 WIB (01:30 UTC)
     - cron: '30 1 * * 1-5'
   workflow_dispatch:
 
@@ -9,45 +10,82 @@ permissions:
   contents: write
 
 jobs:
-  update-macro-pipeline:
+  update-liquidity-data:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Modul 1 Fetch API Data
+      - name: Run Module 1 & 2 Fetch API Data
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python src/fetch_api_data.py
+        run: |
+          python src/fetch_api_data.py
 
-      - name: Run Modul 3 Forecasting Engine
-        run: python src/forecasting_engine.py
+      - name: Run Module 3 Forecasting Engine
+        run: |
+          python src/forecasting_engine.py
 
-      - name: Run Modul 6 ML Regime Switching Engine
-        run: python src/ml_regime_engine.py
+      - name: Run Module 6 ML Regime & Dark Matter Engine
+        run: |
+          python src/ml_regime_engine.py
 
-      - name: Run Modul 1 Regime Scoring & Telegram Alert
+      - name: Run Module 1 Regime Scoring & Telegram SOP Report
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python src/regime_scoring_engine.py
-
-      - name: Commit and Push Output Data
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
+          python src/regime_scoring_engine.py
+
+      - name: Run Module 8 Central Bank Rhetoric & Divergence Engine
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python src/rhetoric_engine.py
+
+      - name: Send Module 8 Rhetoric Alert to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -c "
+          import os, urllib.request, urllib.parse, pandas as pd
+          token = os.environ.get('TELEGRAM_BOT_TOKEN', '')
+          chat_id = os.environ.get('TELEGRAM_CHAT_ID', '')
+          csv_path = 'data/output/rhetoric_signals.csv'
+          if token and chat_id and os.path.exists(csv_path):
+              df = pd.read_csv(csv_path)
+              row = df.iloc[-1]
+              msg = (
+                  f'🎙️ *MODUL 8: CENTRAL BANK RHETORIC & PLUMBING*\n'
+                  f'📅 Tanggal: {row[\"Date\"]}\n'
+                  f'📊 Skor Retorika Global: *{row[\"Weighted_Rhetoric_Score\"]:+.2f}* (-100 Dovish / +100 Hawkish)\n'
+                  f'• Fed: {row[\"Score_FED\"]:+.1f} | BoJ: {row[\"Score_BOJ\"]:+.1f} | ECB: {row[\"Score_ECB\"]:+.1f}\n'
+                  f'• US Treasury: {row[\"Score_UST\"]:+.1f} | BI: {row[\"Score_BI\"]:+.1f}\n'
+                  f'💧 Ref. Simpul A: {row[\"Simpul_A_Reference\"]:+.3f}\n'
+                  f'⚖️ Status Divergensi: *{row[\"Divergence_Status\"]}*\n'
+                  f'🧠 Catatan AI: {row[\"AI_Summary\"]}'
+              )
+              url = 'https://' + 'api.telegram.org/bot' + token + '/sendMessage'
+              data = urllib.parse.urlencode({'chat_id': chat_id, 'text': msg, 'parse_mode': 'Markdown'}).encode()
+              urllib.request.urlopen(url, data=data, timeout=15)
+          "
+
+      - name: Commit and Push Updated Data
+        run: |
+          git config --local user.email "github-actions[bot]@https://github.com"
+          git config --local user.name "github-actions[bot]"
           git add data/output/
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update daily macro data, forecast, ML regimes, and scores" && git push)
+          git diff --quiet && git diff --staged --quiet || git commit -m "Auto-update daily macro liquidity & rhetoric signals"
+          git push
