@@ -71,7 +71,7 @@ def get_upcoming_plumbing_valves(ref_date_str, horizon_days=15):
             upcoming.append(f"⏳ *[{tag}]* {ev_date.strftime('%d %b')} — *{category}*: {desc}")
     return upcoming
 
-def derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm):
+def derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm, ml_label="", ml_stress_prob=0.0):
     if (pd.notna(res_ratio) and res_ratio <= 11.0) or (pd.notna(sofr_spread) and sofr_spread >= 8.0):
         return (
             "REZIM 2 (PLUMBING BREAK & FED RESCUE)",
@@ -82,12 +82,17 @@ def derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm)
             "REZIM 4 (RECESSIONARY DE-LEVERAGING)",
             "Keluar dari saham siklikal & obligasi korporasi berisiko; parkirkan modal di obligasi negara kualitas tinggi & kas."
         )
+    if "STATE 4" in ml_label and ml_stress_prob >= 80.0:
+        return (
+            "REZIM 1B (AI EARLY-WARNING: MULTIVARIATE LIQUIDITY SHOCK)",
+            "Mode proteksi penuh: kurangi eksposur ekuitas & aset berisiko, pegang kas berbunga tinggi (T-Bills/SRBI) & emas, bersiap untuk volatilitas repo menjelang tutup buku."
+        )
     if score_a <= -2 and score_b <= -2 and score_c >= 0:
         return (
             "REZIM 1 (LIQUIDITY SQUEEZE & STAGFLATION LITE)",
             "Defensif & lindung nilai inflasi: kurangi leverage ekuitas, pegang kas berbunga tinggi (T-Bills/SRBI) & komoditas/emas, hindari long-duration."
         )
-    if score_a >= 1 and score_b >= 1 and score_c >= 1:
+    if score_a >= 1 and score_b >= 1 and score_c >= 1 and ml_stress_prob < 50.0:
         return (
             "REZIM 3 (GOLDILOCKS / LIQUIDITY EXPANSION)",
             "Risk-On penuh: perbesar alokasi pada ekuitas pertumbuhan (growth/tech), aset berisiko global, dan pasar berkembang (EM/IHSG)."
@@ -199,10 +204,31 @@ def evaluate_regimes(df):
         else:
             return "MERAH (Stres / Kritis)"
 
+    ml_label = ""
+    ml_conf = 0.0
+    ml_stress = 0.0
+    ml_text = ""
+    if os.path.exists(ML_INPUT):
+        try:
+            df_ml = pd.read_csv(ML_INPUT)
+            if not df_ml.empty:
+                ml_label = str(df_ml["ML_Regime_Label"].iloc[-1])
+                ml_conf = float(df_ml["ML_Confidence_Pct"].iloc[-1])
+                ml_stress = float(df_ml["ML_Stress_Regime_Prob_Pct"].iloc[-1])
+                ml_text = (
+                    f"\n\n🤖 *ML REGIME SWITCHING (MODUL 6):*\n"
+                    f"• Klaster Aktif: `{ml_label}` (Conf: `{ml_conf}%`)\n"
+                    f"• Peluang Rezim Stres Laten: `{ml_stress}%`"
+                )
+        except Exception as e:
+            print(f"[WARN] Gagal membaca output ML Modul 6: {e}")
+
     status_a = get_status(score_a)
     status_b = get_status(score_b)
     status_c = get_status(score_c)
-    sop_regime, sop_action = derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm)
+    sop_regime, sop_action = derive_tactical_sop(
+        score_a, score_b, score_c, res_ratio, sofr_spread, sahm, ml_label, ml_stress
+    )
     valves_upcoming = get_upcoming_plumbing_valves(date_str, horizon_days=15)
 
     summary_row = pd.DataFrame([{
@@ -247,22 +273,6 @@ def evaluate_regimes(df):
                 )
         except Exception as e:
             print(f"[WARN] Gagal membaca forecast Modul 3: {e}")
-
-    ml_text = ""
-    if os.path.exists(ML_INPUT):
-        try:
-            df_ml = pd.read_csv(ML_INPUT)
-            if not df_ml.empty:
-                ml_label = df_ml["ML_Regime_Label"].iloc[-1]
-                ml_conf = df_ml["ML_Confidence_Pct"].iloc[-1]
-                ml_stress = df_ml["ML_Stress_Regime_Prob_Pct"].iloc[-1]
-                ml_text = (
-                    f"\n\n🤖 *ML REGIME SWITCHING (MODUL 6):*\n"
-                    f"• Klaster Aktif: `{ml_label}` (Conf: `{ml_conf}%`)\n"
-                    f"• Peluang Rezim Stres Laten: `{ml_stress}%`"
-                )
-        except Exception as e:
-            print(f"[WARN] Gagal membaca output ML Modul 6: {e}")
 
     valve_text = "\n".join(valves_upcoming) if valves_upcoming else "• Tidak ada katup kalender besar dalam 15 hari ke depan."
     alert_text = "\n".join(alerts) if alerts else "✅ Tidak ada indikator yang menembus ambang kritis hari ini."
