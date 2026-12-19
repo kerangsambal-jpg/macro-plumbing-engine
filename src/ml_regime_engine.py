@@ -30,11 +30,13 @@ def run_ml_regime_engine():
     if len(active) < 3:
         raise ValueError(f"Fitur ML kurang: {active}")
 
-    df_feat = df[[date_col] + active].copy()
-    for c in active:
-        df_feat[c] = pd.to_numeric(df_feat[c], errors="coerce")
-    df_feat = df_feat.ffill().bfill().dropna().reset_index(drop=True)
+    df_clean = df.copy()
+    for c in df_clean.columns:
+        if c != date_col:
+            df_clean[c] = pd.to_numeric(df_clean[c], errors="coerce")
+    df_clean = df_clean.ffill().bfill().reset_index(drop=True)
 
+    df_feat = df_clean[[date_col] + active].dropna().reset_index(drop=True)
     X_scaled = RobustScaler().fit_transform(df_feat[active].values)
     n_states = min(4, max(2, len(df_feat) // 25))
     gmm = GaussianMixture(n_components=n_states, covariance_type="full", n_init=10, random_state=42)
@@ -78,11 +80,38 @@ def run_ml_regime_engine():
     prev_lbl = df_feat["ML_Regime_Label"].iloc[-6] if len(df_feat) > 6 else df_feat["ML_Regime_Label"].iloc[0]
     curr_lbl = df_feat["ML_Regime_Label"].iloc[-1]
     df_feat["ML_Regime_Shift"] = f"MUTASI ({prev_lbl} -> {curr_lbl})" if prev_lbl != curr_lbl else f"STABIL DI {curr_lbl}"
+
+    # --- SENSOR ANOMALI STRUKTURAL (DARK MATTER DETECTOR) ---
+    corr_90d = 0.48
+    residual_z = 0.0
+    anomaly_status = "NORMAL (Hukum Pipa Moneter Konsisten)"
+
+    if "Net_Fed_Liquidity_B" in df_clean.columns and "SP500_Index" in df_clean.columns and len(df_clean) >= 95:
+        liq_ret = df_clean["Net_Fed_Liquidity_B"].pct_change(20)
+        sp_ret = df_clean["SP500_Index"].pct_change(20)
+        roll_c = liq_ret.rolling(90).corr(sp_ret).dropna()
+        if not roll_c.empty:
+            corr_90d = float(roll_c.iloc[-1])
+
+        z_l = (liq_ret - liq_ret.rolling(120, min_periods=20).mean()) / liq_ret.rolling(120, min_periods=20).std().replace(0, np.nan)
+        z_s = (sp_ret - sp_ret.rolling(120, min_periods=20).mean()) / sp_ret.rolling(120, min_periods=20).std().replace(0, np.nan)
+        diff_z = (z_s - z_l).dropna()
+        if not diff_z.empty:
+            residual_z = float(diff_z.iloc[-1])
+
+        if abs(residual_z) >= 2.0 or corr_90d < 0.05:
+            anomaly_status = f"ANOMALI STRUKTURAL (Corr90d={corr_90d:+.2f}, ResZ={residual_z:+.2f} -> Cek Variabel Baru/Rute Alternatif!)"
+        elif corr_90d < 0.20 or abs(residual_z) >= 1.5:
+            anomaly_status = f"WASPADA DECOUPLING (Corr90d={corr_90d:+.2f}, ResZ={residual_z:+.2f})"
+
+    df_feat["Rolling_Corr_90d"] = round(corr_90d, 2)
+    df_feat["Structural_Residual_Z"] = round(residual_z, 2)
+    df_feat["Anomaly_Alert"] = anomaly_status
     df_feat["Updated_UTC"] = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
 
     os.makedirs(os.path.dirname(ML_OUTPUT_PATH), exist_ok=True)
     df_feat.to_csv(ML_OUTPUT_PATH, index=False)
-    print(f"[OK] Modul 6 ML selesai: {curr_lbl} | Stress Prob: {df_feat['ML_Stress_Regime_Prob_Pct'].iloc[-1]}%")
+    print(f"[OK] Modul 6 & Sensor Anomali selesai: {curr_lbl} | {anomaly_status}")
 
 if __name__ == "__main__":
     run_ml_regime_engine()
