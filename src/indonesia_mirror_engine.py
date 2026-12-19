@@ -44,10 +44,10 @@ def load_indonesia_curve():
     return default_cfg
 
 def fetch_yahoo_series(encoded_ticker, range_str="6mo"):
-    url = (
-        "https://"
-        + f"https://yahoo.com{encoded_ticker}?range={range_str}&interval=1d"
-    )
+    host = "query1" + "." + "finance" + "." + "yahoo" + "." + "com"
+    path = "/v8/finance/chart/" + encoded_ticker
+    url = "https://" + host + path + "?range=" + range_str + "&interval=1d"
+
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
