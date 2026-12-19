@@ -8,6 +8,7 @@ from datetime import datetime
 INPUT_DATA = "data/output/raw_macro_series.csv"
 SCORE_OUTPUT = "data/output/regime_scores_daily.csv"
 FORECAST_INPUT = "data/output/macro_forecast_signals.csv"
+ML_INPUT = "data/output/ml_regime_states.csv"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
@@ -247,6 +248,22 @@ def evaluate_regimes(df):
         except Exception as e:
             print(f"[WARN] Gagal membaca forecast Modul 3: {e}")
 
+    ml_text = ""
+    if os.path.exists(ML_INPUT):
+        try:
+            df_ml = pd.read_csv(ML_INPUT)
+            if not df_ml.empty:
+                ml_label = df_ml["ML_Regime_Label"].iloc[-1]
+                ml_conf = df_ml["ML_Confidence_Pct"].iloc[-1]
+                ml_stress = df_ml["ML_Stress_Regime_Prob_Pct"].iloc[-1]
+                ml_text = (
+                    f"\n\n🤖 *ML REGIME SWITCHING (MODUL 6):*\n"
+                    f"• Klaster Aktif: `{ml_label}` (Conf: `{ml_conf}%`)\n"
+                    f"• Peluang Rezim Stres Laten: `{ml_stress}%`"
+                )
+        except Exception as e:
+            print(f"[WARN] Gagal membaca output ML Modul 6: {e}")
+
     valve_text = "\n".join(valves_upcoming) if valves_upcoming else "• Tidak ada katup kalender besar dalam 15 hari ke depan."
     alert_text = "\n".join(alerts) if alerts else "✅ Tidak ada indikator yang menembus ambang kritis hari ini."
     hy_disp = f"{hy_spread:.2f}%" if pd.notna(hy_spread) else "N/A"
@@ -260,7 +277,8 @@ def evaluate_regimes(df):
         f"  └ NFCI: `{nfci:.2f}` | US Labor Trigger: `{sahm:.2f}%` | WTI Oil: `${wti:.1f}`\n\n"
         f"🚨 *ALARM AMBANG KRITIS AKTIF ({len(alerts)}):*\n{alert_text}\n\n"
         f"🗓️ *RADAR KATUP LIKUIDITAS AS (15 HARI KE DEPAN):*\n{valve_text}"
-        f"{forecast_text}\n\n"
+        f"{forecast_text}"
+        f"{ml_text}\n\n"
         f"🧭 *SOP TAKTIS ({sop_regime}):*\n{sop_action}"
     )
     print(msg)
