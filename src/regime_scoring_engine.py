@@ -1,7 +1,9 @@
 import os
+import calendar
 import requests
 import pandas as pd
 import numpy as np
+from datetime import datetime
 
 INPUT_DATA = "data/output/raw_macro_series.csv"
 SCORE_OUTPUT = "data/output/regime_scores_daily.csv"
@@ -28,6 +30,43 @@ def send_telegram_alert(message):
     except Exception as e:
         print(f"[ERR] Gagal mengirim pesan Telegram: {e}")
 
+def get_upcoming_plumbing_valves(ref_date_str, horizon_days=15):
+    ref_dt = pd.to_datetime(ref_date_str).date()
+    events = []
+    for y in [ref_dt.year, ref_dt.year + 1]:
+        tax_dates = [
+            (datetime(y, 1, 15).date(), "US Estimated Tax Payment (Penyedot TGA)"),
+            (datetime(y, 4, 15).date(), "US Tax Day Peak (Penyedot TGA Besar)"),
+            (datetime(y, 6, 15).date(), "US Corporate Tax Q2 (Penyedot TGA)"),
+            (datetime(y, 9, 15).date(), "US Corporate Tax Q3 (Penyedot TGA)"),
+            (datetime(y, 12, 15).date(), "US Corporate Tax Q4 (Penyedot TGA)"),
+        ]
+        for d, label in tax_dates:
+            events.append((d, "KATUP PAJAK", label))
+
+        for m in:
+            events.append((datetime(y, m, 4).date(), "KATUP QRA", "US Treasury Quarterly Refunding Announcement"))
+
+        for m in range(1, 13):
+            last_day = calendar.monthrange(y, m)[1]
+            mid_dt = datetime(y, m, 15).date()
+            end_dt = datetime(y, m, last_day).date()
+            events.append((mid_dt, "SETTLEMENT KUPON", "Mid-Month Treasury Coupon Settlement (Penyedot Cadangan)"))
+            if m in:
+                events.append((end_dt, "G-SIB QUARTER-END", f"Tutup Buku Kuartal Q{m//3} & Month-End Settlement (Friksi Repo)"))
+            elif m == 12:
+                events.append((end_dt, "G-SIB YEAR-END", "Tutup Buku Tahunan & Year-End Settlement (Risiko Lonjakan Repo Tertinggi)"))
+            else:
+                events.append((end_dt, "MONTH-END SETTLEMENT", "Month-End Treasury Settlement & Window Dressing"))
+
+    upcoming = []
+    for ev_date, category, desc in sorted(events, key=lambda x: x[0]):
+        diff = (ev_date - ref_dt).days
+        if 0 <= diff <= horizon_days:
+            tag = "HARI INI" if diff == 0 else f"H-{diff}"
+            upcoming.append(f"⏳ *[{tag}]* {ev_date.strftime('%d %b')} — *{category}*: {desc}")
+    return upcoming
+
 def derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm):
     if (pd.notna(res_ratio) and res_ratio <= 11.0) or (pd.notna(sofr_spread) and sofr_spread >= 8.0):
         return (
@@ -53,7 +92,7 @@ def derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm)
         "REZIM TRANSISI (SELECTIVE / DATA DEPENDENT)",
         "Jaga ukuran posisi moderat, hindari margin berlebih, dan pantau pergerakan cadangan bank serta spread repo harian."
     )
-
+# ================= AKHIR BAGIAN 1 (LANJUT TEMPEL BAGIAN 2 DI BAWAH BARIS INI) =================
 def evaluate_regimes(df):
     df_clean = df.ffill()
     latest = df_clean.iloc[-1]
@@ -160,6 +199,7 @@ def evaluate_regimes(df):
     status_b = get_status(score_b)
     status_c = get_status(score_c)
     sop_regime, sop_action = derive_tactical_sop(score_a, score_b, score_c, res_ratio, sofr_spread, sahm)
+    valves_upcoming = get_upcoming_plumbing_valves(date_str, horizon_days=15)
 
     summary_row = pd.DataFrame([{
         "Date": date_str,
@@ -204,6 +244,7 @@ def evaluate_regimes(df):
         except Exception as e:
             print(f"[WARN] Gagal membaca forecast Modul 3: {e}")
 
+    valve_text = "\n".join(valves_upcoming) if valves_upcoming else "• Tidak ada katup kalender besar dalam 15 hari ke depan."
     alert_text = "\n".join(alerts) if alerts else "✅ Tidak ada indikator yang menembus ambang kritis hari ini."
     hy_disp = f"{hy_spread:.2f}%" if pd.notna(hy_spread) else "N/A"
     msg = (
@@ -214,7 +255,8 @@ def evaluate_regimes(df):
         f"  └ UST 10Y: `{latest.get('UST_10Y', 0):.2f}%` | HY Spread: `{hy_disp}` | VIX: `{vix:.1f}` | DXY: `{dxy:.1f}`\n"
         f"• *Simpul C (Makro & Fed):* {status_c}\n"
         f"  └ NFCI: `{nfci:.2f}` | US Labor Trigger: `{sahm:.2f}%` | WTI Oil: `${wti:.1f}`\n\n"
-        f"🚨 *ALARM AMBANG KRITIS AKTIF ({len(alerts)}):*\n{alert_text}"
+        f"🚨 *ALARM AMBANG KRITIS AKTIF ({len(alerts)}):*\n{alert_text}\n\n"
+        f"🗓️ *RADAR KATUP LIKUIDITAS AS (15 HARI KE DEPAN):*\n{valve_text}"
         f"{forecast_text}\n\n"
         f"🧭 *SOP TAKTIS ({sop_regime}):*\n{sop_action}"
     )
