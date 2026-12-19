@@ -35,6 +35,16 @@ def send_combined_alert():
             f"🧭 Postur RI: *{m['Indonesia_Posture']}*"
         )
 
+    audit_csv = "data/output/prediction_audit_summary.csv"
+    if os.path.exists(audit_csv):
+        a = pd.read_csv(audit_csv).iloc[-1]
+        parts.append(
+            f"🎯 *MODUL 9: SELF-AUDITING TRACKER*\n"
+            f"• Total Prediksi Tercatat: {int(a['Total_Predictions'])} (Settled: {int(a['Settled_Count'])} | Pending: {int(a['Pending_Count'])})\n"
+            f"• Akurasi (Hit Rate): *{a['Overall_Hit_Rate_Pct']:.1f}%* | Brier Score: *{a['Mean_Brier_Score']:.4f}*\n"
+            f"• Status Kalibrasi: *{a['Model_Health_Status']}*"
+        )
+
     if parts:
         msg = "\n\n".join(parts)
         url = "https://" + "api.telegram.org/bot" + token + "/sendMessage"
@@ -44,7 +54,7 @@ def send_combined_alert():
             "parse_mode": "Markdown"
         }).encode("utf-8")
         urllib.request.urlopen(url, data=data, timeout=15)
-        print("[OK] Laporan Modul 8 & Modul 5 terkirim ke Telegram.")
+        print("[OK] Laporan Modul 8, Modul 5 & Modul 9 terkirim ke Telegram.")
 
 if __name__ == "__main__":
     send_combined_alert()
