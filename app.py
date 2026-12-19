@@ -442,3 +442,76 @@ if os.path.exists(rhetoric_summary_path):
                 st.caption("Belum ada rilis moneter/fiskal baru yang masuk filter pada siklus tarikan terakhir.")
 else:
     st.warning("Data Modul 8 (`rhetoric_signals.csv`) belum tersedia. Jalankan workflow GitHub Actions terlebih dahulu.")
+# ==============================================================================
+# MODUL 5: INDONESIA PLUMBING & ASSET MIRROR
+# ==============================================================================
+st.markdown("---")
+st.header("🇮🇩 Modul 5: Indonesia Plumbing & Asset Mirror")
+
+id_mirror_path = "data/output/indonesia_mirror_daily.csv"
+
+if os.path.exists(id_mirror_path):
+    df_id = pd.read_csv(id_mirror_path)
+    if not df_id.empty:
+        latest_id = df_id.iloc[-1]
+
+        c_id1, c_id2, c_id3, c_id4 = st.columns(4)
+        with c_id1:
+            st.metric(
+                label="USD/IDR Spot",
+                value=f"Rp {latest_id['USD_IDR']:,.0f}",
+                delta=f"{latest_id['USD_IDR_20D_Pct']:+.2f}% (20D)",
+                delta_color="inverse"
+            )
+        with c_id2:
+            st.metric(
+                label="IHSG / Big 4 Banks",
+                value=f"{latest_id['IHSG']:,.0f}",
+                delta=f"Banks 20D: {latest_id['Big4_Banks_20D_Pct']:+.2f}%"
+            )
+        with c_id3:
+            st.metric(
+                label="Spread SBN 10Y - UST 10Y",
+                value=f"{latest_id['Spread_SBN10Y_UST10Y_bps']:+.1f} bps",
+                delta=f"Slope 20Y-5Y: {latest_id['Slope_20Y_vs_5Y_bps']:+.1f} bps"
+            )
+        with c_id4:
+            st.metric(
+                label="Foreign Flow Pressure Index",
+                value=f"{latest_id['Foreign_Flow_Pressure_Idx']:.1f} / 100",
+                help="0 = Arus Masuk Kuat (Risk-On), 100 = Tekanan Outflow Ekstrem (Defensive)"
+            )
+
+        st.warning(f"**🧭 Postur Taktis Indonesia:** {latest_id['Indonesia_Posture']}")
+
+        col_chart, col_sim = st.columns([1.2, 1])
+        with col_chart:
+            st.subheader("📈 Struktur Kurva Suku Bunga & SBN Indonesia (%)")
+            curve_df = pd.DataFrame({
+                "Tenor": ["1. BI-Rate", "2. SRBI 12M", "3. SBN 5Y", "4. SBN 10Y", "5. SBN 20Y"],
+                "Yield (%)": [
+                    latest_id["BI_Rate"],
+                    latest_id["SRBI_12M"],
+                    latest_id["SBN_5Y"],
+                    latest_id["SBN_10Y"],
+                    latest_id["SBN_20Y"],
+                ]
+            }).set_index("Tenor")
+            st.line_chart(curve_df)
+
+        with col_sim:
+            st.subheader("🎛️ What-If Simulator: Spread & FFPI")
+            sim_sbn10 = st.slider("Simulasi Yield SBN 10Y (%)", 5.50, 10.50, float(latest_id["SBN_10Y"]), 0.05)
+            sim_ust10 = st.slider("Simulasi Yield UST 10Y (%)", 3.00, 6.50, 4.99, 0.05)
+            sim_dxy = st.slider("Simulasi Indeks DXY", 95.0, 135.0, 125.2, 0.5)
+
+            sim_spread = round((sim_sbn10 - sim_ust10) * 100, 1)
+            sim_score = 35.0 + (22.0 if sim_spread < 250 else (12.0 if sim_spread < 325 else -5.0))
+            sim_score += 18.0 if sim_dxy >= 122.0 else (10.0 if sim_dxy >= 115.0 else 0.0)
+            sim_score += 25.0  # Baseline stres Simpul A & ML State 4
+            sim_ffpi = max(0.0, min(100.0, sim_score))
+
+            st.metric("Simulasi Spread SBN10Y - UST10Y", f"{sim_spread:+.1f} bps")
+            st.metric("Simulasi FFPI Score", f"{sim_ffpi:.1f} / 100")
+else:
+    st.info("Data Modul 5 (`indonesia_mirror_daily.csv`) belum tersedia. Jalankan workflow GitHub Actions terlebih dahulu.")
