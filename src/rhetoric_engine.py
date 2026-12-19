@@ -1,6 +1,8 @@
 import os
 import re
+import ssl
 import time
+import json
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -11,7 +13,6 @@ OUTPUT_DIR = "data/output"
 RHETORIC_CSV = os.path.join(OUTPUT_DIR, "rhetoric_signals.csv")
 REGIME_CSV = os.path.join(OUTPUT_DIR, "regime_scores_daily.csv")
 
-# Konfigurasi 5 Sumber Resmi (URL dipecah agar aman dari pemotongan browser)
 SOURCES = {
     "FED": {
         "name": "Federal Reserve",
@@ -40,56 +41,72 @@ SOURCES = {
     },
 }
 
-# Kamus Leksikal Plumbing & Kebijakan Moneter
-# Positif (+) = Hawkish / Liquidity Drain | Negatif (-) = Dovish / Liquidity Inject
 LEXICON = {
-    # Hawkish / Penyedot Likuiditas (+)
-    "tighten": 15, "tightening": 15, "hike": 18, "hikes": 18, "hiking": 18,
-    "inflationary": 12, "elevated inflation": 15, "restrictive": 14,
-    "runoff": 16, "balance sheet reduction": 18, "quantitative tightening": 20,
-    "tga rebuild": 20, "increase bill issuance": 16, "coupon increase": 15,
-    "yield curve control exit": 20, "normalize policy": 14, "rate increase": 18,
-    "yen depreciation concern": 12, "intervention": 10, "suku bunga naik": 18,
-    "ketat": 14, "stabilisasi rupiah": 12, "penyerapan likuiditas": 16,
-
-    # Dovish / Penyuntik Likuiditas (-)
-    "cut": -18, "cuts": -18, "cutting": -18, "ease": -15, "easing": -15,
-    "accommodative": -16, "slowdown": -12, "labor market cooling": -15,
-    "reserve management": -18, "ample reserves": -14, "slow the pace of runoff": -20,
-    "taper qt": -20, "liquidity facility": -22, "standing repo": -16,
-    "bill paydown": -18, "tga drawdown": -20, "buyback": -14,
-    "yield curve control": -14, "monetary easing": -18, "rate reduction": -18,
-    "pemangkasan suku bunga": -18, "longgar": -15, "stimulus": -16,
-    "ekspansi likuiditas": -18, "insentif likuiditas": -16,
+    "tighten": 12, "tightening": 14, "hike": 16, "hikes": 16, "hiking": 16,
+    "raise the target range": 18, "rate increase": 16, "increase the guideline": 18,
+    "encourage the uncollateralized overnight call rate": 14,
+    "elevated inflation": 14, "inflation remains elevated": 16, "inflationary pressures": 14,
+    "restrictive": 14, "sufficiently restrictive": 15, "higher for longer": 16,
+    "runoff": 15, "balance sheet reduction": 16, "quantitative tightening": 18,
+    "reduce its holdings": 14, "tga rebuild": 18, "increase bill issuance": 15,
+    "coupon increase": 14, "normalize policy": 12, "hawkish": 15,
+    "suku bunga naik": 16, "pengetatan": 14, "stabilisasi rupiah": 12,
+    "penyerapan likuiditas": 15, "menaikkan bi-rate": 18,
+    "cut": -15, "cuts": -15, "cutting": -15, "lower the target range": -18,
+    "rate reduction": -16, "ease": -14, "easing": -15, "accommodative": -15,
+    "slowdown": -12, "labor market cooling": -14, "downside risks to employment": -16,
+    "disinflation": -12, "progress toward 2 percent": -12,
+    "reserve management": -16, "ample reserves": -13, "slow the pace of runoff": -18,
+    "taper qt": -18, "liquidity facility": -20, "standing repo": -15,
+    "bill paydown": -16, "tga drawdown": -18, "buyback": -13,
+    "monetary easing": -16, "dovish": -15, "maintain the target range": -6,
+    "pemangkasan suku bunga": -16, "menurunkan bi-rate": -18,
+    "longgar": -14, "stimulus": -15, "ekspansi likuiditas": -16,
+    "insentif likuiditas": -15,
 }
 
-# Kata kunci filter agar hanya mengambil rilis yang relevan dengan moneter/plumbing
 RELEVANCE_KEYWORDS = [
     "monetary", "policy", "rate", "fomc", "balance sheet", "liquidity",
     "treasury", "refunding", "auction", "bill", "note", "bond", "debt",
     "inflation", "reserve", "repo", "statement", "minutes", "governor",
     "rdg", "bi-rate", "srbi", "rupiah", "inflasi", "likuiditas", "moneter",
-    "yield", "jgb", "etf", "operation", "decision", "outlook"
+    "yield", "jgb", "operation", "decision", "outlook", "mpm", "governing council"
 ]
 def fetch_url_text(url, timeout=15):
     headers = {
-        "User-Agent": "Mozilla/5.0 (compatible; MacroPlumbingBot/1.0)"
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
     }
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
         return resp.read().decode("utf-8", errors="ignore")
 
+def extract_clean_body(html_text, max_chars=5500):
+    cleaned = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html_text, flags=re.IGNORECASE | re.DOTALL)
+    paragraphs = re.findall(r"<p[^>]*>(.*?)</p>", cleaned, flags=re.IGNORECASE | re.DOTALL)
+    if paragraphs:
+        joined = " ".join(re.sub(r"<[^>]+>", " ", p) for p in paragraphs)
+    else:
+        joined = re.sub(r"<[^>]+>", " ", cleaned)
+    joined = re.sub(r"\s+", " ", joined).strip()
+    return joined[:max_chars]
 
-def parse_rss_items(xml_text, source_code, max_items=8):
+def parse_rss_items(xml_text, source_code, max_items=6):
     items = []
     try:
         root = ET.fromstring(xml_text)
-        # Mendukung format RSS 2.0 (<item>) maupun Atom (<entry>)
         entries = root.findall(".//item")
         if not entries:
             entries = root.findall(".//{http://w3.org}entry")
 
-        for entry in entries[:max_items]:
+        for entry in entries:
             title_el = entry.find("title")
             if title_el is None:
                 title_el = entry.find("{http://w3.org}title")
@@ -98,13 +115,16 @@ def parse_rss_items(xml_text, source_code, max_items=8):
             if desc_el is None:
                 desc_el = entry.find("{http://w3.org}summary")
 
-            date_el = entry.find("pubDate")
-            if date_el is None:
-                date_el = entry.find("{http://w3.org}updated")
+            link_el = entry.find("link")
+            if link_el is None:
+                link_el = entry.find("{http://w3.org}link")
 
             title = re.sub(r"<[^>]+>", " ", title_el.text or "").strip() if title_el is not None else ""
             desc = re.sub(r"<[^>]+>", " ", desc_el.text or "").strip() if desc_el is not None else ""
-            pub_date = (date_el.text or "").strip() if date_el is not None else ""
+
+            link = ""
+            if link_el is not None:
+                link = (link_el.text or link_el.attrib.get("href", "")).strip()
 
             combined = f"{title} {desc}".lower()
             if any(kw in combined for kw in RELEVANCE_KEYWORDS) and len(title) > 5:
@@ -112,35 +132,38 @@ def parse_rss_items(xml_text, source_code, max_items=8):
                     "source": source_code,
                     "title": re.sub(r"\s+", " ", title)[:220],
                     "summary": re.sub(r"\s+", " ", desc)[:400],
-                    "pub_date": pub_date,
+                    "link": link,
                 })
+            if len(items) >= max_items:
+                break
     except Exception as e:
         print(f"[WARN] Gagal parse XML untuk {source_code}: {e}")
     return items
 
-
-def parse_bi_fallback(html_text, max_items=6):
+def parse_bi_fallback(html_text, max_items=5):
     items = []
-    # Ekstrak judul rilis berita dari halaman resmi Bank Indonesia
-    matches = re.findall(r'<a[^>]+href="[^"]*news-release[^"]*"[^>]*>(.*?)</a>', html_text, re.IGNORECASE | re.DOTALL)
+    matches = re.findall(
+        r'<a[^>]+href="([^"]*news-release[^"]*)"[^>]*>(.*?)</a>',
+        html_text,
+        re.IGNORECASE | re.DOTALL,
+    )
     seen = set()
-    for raw_title in matches:
+    for href, raw_title in matches:
         clean_t = re.sub(r"<[^>]+>", " ", raw_title)
         clean_t = re.sub(r"\s+", " ", clean_t).strip()
         if len(clean_t) > 15 and clean_t not in seen:
             seen.add(clean_t)
             if any(kw in clean_t.lower() for kw in RELEVANCE_KEYWORDS):
+                full_link = href if href.startswith("http") else ("https://" + "www.bi.go.id" + href)
                 items.append({
                     "source": "BI",
                     "title": clean_t[:220],
                     "summary": clean_t[:400],
-                    "pub_date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                    "link": full_link,
                 })
         if len(items) >= max_items:
             break
     return items
-
-
 def score_text_lexicon(text):
     text_low = text.lower()
     raw_score = 0
@@ -149,26 +172,21 @@ def score_text_lexicon(text):
         if re.search(r"\b" + re.escape(phrase) + r"\b", text_low):
             raw_score += weight
             matched_terms.append(f"{phrase}({weight:+d})")
-    # Normalisasi ke rentang -100 s.d. +100
-    norm_score = float(np.clip(raw_score * 2.0, -100, 100))
-    return norm_score, ", ".join(matched_terms[:5])
-
+    norm_score = float(np.clip(raw_score * 1.5, -100, 100))
+    return norm_score, ", ".join(matched_terms[:6]) if matched_terms else "Netral"
 
 def optional_gemini_summary(headlines_text):
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key or not headlines_text.strip():
         return ""
     try:
-        import json
-        url = (
-            "https://"
-            + "https://googleapis.com"
-            + api_key
-        )
+        base_api = "https://" + "https://googleapis.com"
+        endpoint = "/v1beta/models/gemini-2.0-flash:generateContent?key="
+        url = base_api + endpoint + api_key
         prompt = (
             "Anda adalah analis likuiditas moneter global. Ringkas 2 kalimat tajam dalam Bahasa Indonesia "
             "implikasi rilis bank sentral & fiskal berikut terhadap likuiditas dolar global dan Rupiah:\n"
-            + headlines_text[:2500]
+            + headlines_text[:3000]
         )
         payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
         req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
@@ -178,7 +196,6 @@ def optional_gemini_summary(headlines_text):
     except Exception as e:
         print(f"[INFO] Gemini summary dilewati: {e}")
         return ""
-
 
 def get_latest_simpul_a_score():
     if not os.path.exists(REGIME_CSV):
@@ -192,19 +209,15 @@ def get_latest_simpul_a_score():
         pass
     return 0.0
 
-
 def evaluate_divergence(rhetoric_score, simpul_a_score):
-    # Catatan: Di Modul 1, Score_Simpul_A positif = likuiditas longgar/ekspansif, negatif = ketat.
-    # Sementara Rhetoric_Score positif = Hawkish/ketat, negatif = Dovish/longgar.
-    if rhetoric_score >= 15 and simpul_a_score >= 0.25:
+    if rhetoric_score >= 12 and simpul_a_score >= 0.25:
         return "STEALTH EASING (Retorika Hawkish vs Pipa Longgar)"
-    elif rhetoric_score <= -15 and simpul_a_score <= -0.25:
+    elif rhetoric_score <= -12 and simpul_a_score <= -0.25:
         return "LIQUIDITY TRAP (Retorika Dovish vs Pipa Ketat)"
-    elif abs(rhetoric_score) < 15:
+    elif abs(rhetoric_score) < 12:
         return "NEUTRAL RHETORIC (Menunggu Katalis Kebijakan)"
     else:
         return "ALIGNED (Narasi & Pipa Moneter Searah)"
-
 
 def run_rhetoric_engine():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -218,11 +231,29 @@ def run_rhetoric_engine():
                 parsed = parse_bi_fallback(raw_content)
             else:
                 parsed = parse_rss_items(raw_content, code)
+
+            for item in parsed[:3]:
+                if item.get("link"):
+                    try:
+                        article_html = fetch_url_text(item["link"], timeout=12)
+                        body_text = extract_clean_body(article_html)
+                        if len(body_text) > 150:
+                            item["full_text"] = f"{item['title']} {body_text}"
+                        else:
+                            item["full_text"] = f"{item['title']} {item['summary']}"
+                    except Exception:
+                        item["full_text"] = f"{item['title']} {item['summary']}"
+                else:
+                    item["full_text"] = f"{item['title']} {item['summary']}"
+                time.sleep(0.3)
+
+            for item in parsed[3:]:
+                item["full_text"] = f"{item['title']} {item['summary']}"
+
             all_items.extend(parsed)
-            print(f"[OK] {meta['name']}: {len(parsed)} rilis relevan ditemukan.")
+            print(f"[OK] {meta['name']}: {len(parsed)} rilis diproses.")
         except Exception as e:
             print(f"[WARN] Gagal menarik {meta['name']}: {e}")
-        time.sleep(0.5)
 
     source_scores = {}
     scored_rows = []
@@ -235,7 +266,7 @@ def run_rhetoric_engine():
 
         item_scores = []
         for it in src_items:
-            sc, terms = score_text_lexicon(f"{it['title']} {it['summary']}")
+            sc, terms = score_text_lexicon(it.get("full_text", it["title"]))
             item_scores.append(sc)
             scored_rows.append({
                 "Date": today_str,
@@ -247,18 +278,16 @@ def run_rhetoric_engine():
             })
         source_scores[code] = float(np.mean(item_scores))
 
-    # Hitung Skor Retorika Global Tertimbang (-100 Dovish s.d. +100 Hawkish)
-    weighted_rhetoric = sum(
-        source_scores.get(code, 0.0) * meta["weight"]
-        for code, meta in SOURCES.items()
+    weighted_rhetoric = round(
+        sum(source_scores.get(code, 0.0) * meta["weight"] for code, meta in SOURCES.items()),
+        2,
     )
-    weighted_rhetoric = round(weighted_rhetoric, 2)
 
     simpul_a_score = round(get_latest_simpul_a_score(), 3)
     divergence_status = evaluate_divergence(weighted_rhetoric, simpul_a_score)
 
     top_headlines = "\n".join(
-        [f"[{r['Source']}] {r['Title']} (Skor: {r['Item_Score']:+.0f})" for r in scored_rows[:6]]
+        [f"[{r['Source']}] {r['Title']} (Skor: {r['Item_Score']:+.0f} | Kata kunci: {r['Matched_Terms']})" for r in scored_rows[:6]]
     )
     ai_note = optional_gemini_summary(top_headlines)
 
@@ -273,7 +302,7 @@ def run_rhetoric_engine():
         "Simpul_A_Reference": simpul_a_score,
         "Divergence_Status": divergence_status,
         "Top_Headlines": " | ".join([r["Title"] for r in scored_rows[:3]]) if scored_rows else "Tidak ada rilis baru",
-        "AI_Summary": ai_note if ai_note else "Mode Leksikal Lokal Aktif",
+        "AI_Summary": ai_note if ai_note else "Mode Leksikal Mendalam Aktif",
     }
 
     new_df = pd.DataFrame([summary_record])
@@ -285,13 +314,8 @@ def run_rhetoric_engine():
         out_df = new_df
 
     out_df.to_csv(RHETORIC_CSV, index=False)
-
-    # Simpan juga log detail berita harian
-    detail_csv = os.path.join(OUTPUT_DIR, "rhetoric_headlines_latest.csv")
-    pd.DataFrame(scored_rows).to_csv(detail_csv, index=False)
-
-    print(f"[DONE] Rhetoric Score: {weighted_rhetoric:+.2f} | Status: {divergence_status}")
-
+    pd.DataFrame(scored_rows).to_csv(os.path.join(OUTPUT_DIR, "rhetoric_headlines_latest.csv"), index=False)
+    print(f"[DONE] V2 Rhetoric Score: {weighted_rhetoric:+.2f} | Status: {divergence_status}")
 
 if __name__ == "__main__":
     run_rhetoric_engine()
