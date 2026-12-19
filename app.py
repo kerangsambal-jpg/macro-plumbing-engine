@@ -379,3 +379,66 @@ with tab6:
         }
     ])
     st.dataframe(sop_table, use_container_width=True)
+# ==============================================================================
+# MODUL 8: CENTRAL BANK RHETORIC & PLUMBING DIVERGENCE MONITOR
+# ==============================================================================
+st.markdown("---")
+st.header("🎙️ Modul 8: AI Central Bank Rhetoric & Liquidity Plumbing")
+
+rhetoric_summary_path = "data/output/rhetoric_signals.csv"
+rhetoric_detail_path = "data/output/rhetoric_headlines_latest.csv"
+
+if os.path.exists(rhetoric_summary_path):
+    df_rhet = pd.read_csv(rhetoric_summary_path)
+    if not df_rhet.empty:
+        latest_rhet = df_rhet.iloc[-1]
+
+        col_r1, col_r2, col_r3, col_r4 = st.columns(4)
+        with col_r1:
+            st.metric(
+                label="Skor Retorika Global",
+                value=f"{latest_rhet['Weighted_Rhetoric_Score']:+.2f}",
+                help="Rentang -100 (Sangat Dovish / Inject) hingga +100 (Sangat Hawkish / Drain)"
+            )
+        with col_r2:
+            st.metric(
+                label="Ref. Skor Simpul A",
+                value=f"{latest_rhet['Simpul_A_Reference']:+.3f}",
+                help="Realitas likuiditas pipa moneter dari Modul 1"
+            )
+        with col_r3:
+            st.metric(
+                label="Fed / BoJ / ECB",
+                value=f"{latest_rhet['Score_FED']:+.0f} / {latest_rhet['Score_BOJ']:+.0f} / {latest_rhet['Score_ECB']:+.0f}"
+            )
+        with col_r4:
+            st.metric(
+                label="US Treasury / BI",
+                value=f"{latest_rhet['Score_UST']:+.0f} / {latest_rhet['Score_BI']:+.0f}"
+            )
+
+        st.info(f"**⚖️ Status Divergensi:** {latest_rhet['Divergence_Status']}  \n**🧠 Catatan Analisis:** {latest_rhet['AI_Summary']}")
+
+        # Grafik Perbandingan Skor Per Institusi
+        inst_df = pd.DataFrame({
+            "Institusi": ["Federal Reserve (40%)", "Bank of Japan (20%)", "ECB (15%)", "US Treasury (15%)", "Bank Indonesia (10%)"],
+            "Skor": [
+                latest_rhet["Score_FED"],
+                latest_rhet["Score_BOJ"],
+                latest_rhet["Score_ECB"],
+                latest_rhet["Score_UST"],
+                latest_rhet["Score_BI"],
+            ]
+        })
+        st.bar_chart(inst_df.set_index("Institusi"))
+
+        # Tabel Rilis & Skor Leksikal Terbaru
+        if os.path.exists(rhetoric_detail_path):
+            df_det = pd.read_csv(rhetoric_detail_path)
+            if not df_det.empty:
+                st.subheader("📰 Rilis Kebijakan & Fiskal Terbaru yang Terdeteksi")
+                st.dataframe(df_det[["Date", "Source_Name", "Title", "Item_Score", "Matched_Terms"]], use_container_width=True)
+            else:
+                st.caption("Belum ada rilis moneter/fiskal baru yang masuk filter pada siklus tarikan terakhir.")
+else:
+    st.warning("Data Modul 8 (`rhetoric_signals.csv`) belum tersedia. Jalankan workflow GitHub Actions terlebih dahulu.")
