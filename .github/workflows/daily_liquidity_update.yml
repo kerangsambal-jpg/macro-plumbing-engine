@@ -33,8 +33,11 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python src/fetch_api_data.py
 
-      - name: Run Modul 3 Forecasting Engine
+      -       - name: Run Modul 3 Forecasting Engine
         run: python src/forecasting_engine.py
+
+      - name: Run Modul 6 ML Regime Switching Engine
+        run: python src/ml_regime_engine.py
 
       - name: Run Modul 1 Regime Scoring & Telegram Alert
         env:
