@@ -19,13 +19,19 @@ st.set_page_config(
 # Compact Institutional Terminal CSS (Zero-Scroll Layout 100% Viewport)
 st.markdown("""
 <style>
-    .block-container {
-        padding-top: 0.75rem !important;
+       .block-container {
+        padding-top: 3.1rem !important;
         padding-bottom: 0.5rem !important;
         padding-left: 1.5rem !important;
         padding-right: 1.5rem !important;
         max-width: 100% !important;
     }
+    h3 {
+        font-size: 1.25rem !important;
+        margin-top: 0 !important;
+        margin-bottom: 0.15rem !important;
+    }
+
     header[data-testid="stHeader"] {
         height: 2rem !important;
     }
