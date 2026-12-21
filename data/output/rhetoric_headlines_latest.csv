@@ -1,19 +1,19 @@
 Date,Source,Source_Name,Title,Item_Score,Matched_Terms
-2026-12-19,FED,Federal Reserve,Federal Reserve issues FOMC statement,31.5,"raise the target range(+18), inflation remains elevated(+16), ample reserves(-13)"
-2026-12-19,FED,Federal Reserve,Federal Reserve Board and Federal Open Market Committee release economic projections from the December 8-9 FOMC meeting,0.0,Netral
-2026-12-19,FED,Federal Reserve,"Minutes of the Board's discount rate meetings on October 19 and October 28, 2026",0.0,Netral
-2026-12-19,FED,Federal Reserve,"Minutes of the Federal Open Market Committee, October 27-28, 2026",0.0,Netral
-2026-12-19,FED,Federal Reserve,Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027,0.0,Netral
-2026-12-19,FED,Federal Reserve,Federal Reserve issues FOMC statement,0.0,Netral
-2026-12-19,BOJ,Bank of Japan,Change in the Guideline for Money Market Operations,0.0,Netral
-2026-12-19,BOJ,Bank of Japan,(Reference) Change in the Guideline for Money Market Operations (December 2026 MPM),0.0,Netral
-2026-12-19,BOJ,Bank of Japan,Japanese Government Bonds Held by the Bank of Japan,0.0,Netral
-2026-12-19,BOJ,Bank of Japan,Semiannual Report on Currency and Monetary Control (Summary),0.0,Netral
-2026-12-19,BOJ,Bank of Japan,(Research Paper) IMES DPS: Estimating the Effects of Bank Lending Attitude on Corporate Credit: A Machine Learning Approach,0.0,Netral
-2026-12-19,BOJ,Bank of Japan,Corporate Goods Price Index (Nov.),0.0,Netral
-2026-12-19,ECB,European Central Bank,Decisions taken by the Governing Council of the ECB (in addition to decisions setting interest rates),0.0,Netral
-2026-12-19,ECB,European Central Bank,"Christine Lagarde, Boris Vujčić: Monetary policy statement (with Q&A)",21.0,inflationary pressures(+14)
-2026-12-19,ECB,European Central Bank,Monetary policy decisions,21.0,inflationary pressures(+14)
-2026-12-19,ECB,European Central Bank,ECB selects design for new euro banknotes,0.0,Netral
-2026-12-19,ECB,European Central Bank,Boris Vujčić: Effective macroprudential policy in an uncertain world,0.0,Netral
-2026-12-19,ECB,European Central Bank,Philip R. Lane: The euro yield curve: 2026 versus 2019,0.0,Netral
+2026-12-21,FED,Federal Reserve,Federal Reserve issues FOMC statement,31.5,"raise the target range(+18), inflation remains elevated(+16), ample reserves(-13)"
+2026-12-21,FED,Federal Reserve,Federal Reserve Board and Federal Open Market Committee release economic projections from the December 8-9 FOMC meeting,0.0,Netral
+2026-12-21,FED,Federal Reserve,"Minutes of the Board's discount rate meetings on October 19 and October 28, 2026",0.0,Netral
+2026-12-21,FED,Federal Reserve,"Minutes of the Federal Open Market Committee, October 27-28, 2026",0.0,Netral
+2026-12-21,FED,Federal Reserve,Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027,0.0,Netral
+2026-12-21,FED,Federal Reserve,Federal Reserve issues FOMC statement,0.0,Netral
+2026-12-21,BOJ,Bank of Japan,(Research Paper) IMES DPS: Monetary-Fiscal Nexus and Unintended Equilibria,0.0,Netral
+2026-12-21,BOJ,Bank of Japan,(Research Paper) IMES DPS: Supply Shocks and Inflationary Pressures in Global Value Chains: The Role of Network Centrality,21.0,inflationary pressures(+14)
+2026-12-21,BOJ,Bank of Japan,Change in the Guideline for Money Market Operations,0.0,Netral
+2026-12-21,BOJ,Bank of Japan,(Reference) Change in the Guideline for Money Market Operations (December 2026 MPM),0.0,Netral
+2026-12-21,BOJ,Bank of Japan,Japanese Government Bonds Held by the Bank of Japan,0.0,Netral
+2026-12-21,BOJ,Bank of Japan,Semiannual Report on Currency and Monetary Control (Summary),0.0,Netral
+2026-12-21,ECB,European Central Bank,Decisions taken by the Governing Council of the ECB (in addition to decisions setting interest rates),0.0,Netral
+2026-12-21,ECB,European Central Bank,"Christine Lagarde, Boris Vujčić: Monetary policy statement (with Q&A)",21.0,inflationary pressures(+14)
+2026-12-21,ECB,European Central Bank,Monetary policy decisions,21.0,inflationary pressures(+14)
+2026-12-21,ECB,European Central Bank,ECB selects design for new euro banknotes,0.0,Netral
+2026-12-21,ECB,European Central Bank,Boris Vujčić: Effective macroprudential policy in an uncertain world,0.0,Netral
+2026-12-21,ECB,European Central Bank,Philip R. Lane: The euro yield curve: 2026 versus 2019,0.0,Netral
