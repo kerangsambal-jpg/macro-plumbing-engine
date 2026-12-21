@@ -16,6 +16,46 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
+# Compact Institutional Terminal CSS (Zero-Scroll Layout 100% Viewport)
+st.markdown("""
+<style>
+    .block-container {
+        padding-top: 0.75rem !important;
+        padding-bottom: 0.5rem !important;
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
+        max-width: 100% !important;
+    }
+    header[data-testid="stHeader"] {
+        height: 2rem !important;
+    }
+    div[data-testid="stMetric"] {
+        background-color: rgba(240, 242, 246, 0.55);
+        border: 1px solid rgba(128, 128, 128, 0.2);
+        padding: 0.45rem 0.65rem !important;
+        border-radius: 0.45rem;
+    }
+    div[data-testid="stMetricLabel"] > div {
+        font-size: 0.76rem !important;
+    }
+    div[data-testid="stMetricValue"] > div {
+        font-size: 1.25rem !important;
+    }
+    div[data-testid="stMetricDelta"] > div {
+        font-size: 0.72rem !important;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.35rem;
+        margin-bottom: 0.35rem !important;
+    }
+    .stTabs [data-baseweb="tab"] {
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
+        font-size: 0.82rem !important;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 def safe_sigmoid(x):
     return 1.0 / (1.0 + np.exp(-np.clip(x, -10, 10)))
 
@@ -84,31 +124,23 @@ def build_trajectory_2027(route_choice, bind_idx, deal_idx, max_rmp, base_res, b
         "Dec26", "Jan27", "Feb27", "Mar27", "Apr27", "May27",
         "Jun27", "Jul27", "Aug27", "Sep27", "Oct27", "Nov27", "Dec27"
     )
-    tga_vals = []
-    rmp_vals = []
-    phases = []
-
+    tga_vals, rmp_vals, phases = [], [], []
     curr_tga = 850.0
     for i in range(len(months)):
         if i == 0:
-            curr_tga = 850.0
-            rmp = 5.0
-            ph = "Tahap 1: Tekanan Q1"
+            curr_tga, rmp, ph = 850.0, 5.0, "Tahap 1: Tekanan Q1"
         elif i < bind_idx:
             step = (1000.0 - 850.0) / max(1, bind_idx - 1)
             curr_tga = min(1000.0, curr_tga + step)
             rmp = round(5.0 + (max_rmp - 5.0) * (i / max(1, bind_idx - 1)), 1)
             ph = "Tahap 1: Tekanan Q1"
         elif i == bind_idx:
-            curr_tga = 950.0
-            rmp = round(max_rmp * 0.5, 1)
-            ph = "Tahap 2: Estafet Likuiditas"
+            curr_tga, rmp, ph = 950.0, round(max_rmp * 0.5, 1), "Tahap 2: Estafet Likuiditas"
         elif i < deal_idx:
             draw_steps = max(1, deal_idx - bind_idx - 1)
             drop = (950.0 - 125.0) / draw_steps
             curr_tga = max(125.0, curr_tga - drop)
-            rmp = 0.0
-            ph = "Tahap 3: Penarikan TGA"
+            rmp, ph = 0.0, "Tahap 3: Penarikan TGA"
         else:
             reb_steps = max(1, (len(months) - 1) - deal_idx)
             prog = (i - deal_idx) / reb_steps
@@ -121,12 +153,8 @@ def build_trajectory_2027(route_choice, bind_idx, deal_idx, max_rmp, base_res, b
         phases.append(ph)
 
     cum_rmp = np.cumsum(rmp_vals)
-    external_drain = 0.0
-    rate_headwind = 0.0
-    if "Rute B" in route_choice:
-        rate_headwind = -0.85
-    elif "Rute C" in route_choice:
-        external_drain = -220.0
+    external_drain = -220.0 if "Rute C" in route_choice else 0.0
+    rate_headwind = -0.85 if "Rute B" in route_choice else 0.0
 
     net_liq_delta = (850.0 - np.array(tga_vals)) + cum_rmp + external_drain
     sim_buffers = base_res + ((net_liq_delta / base_bank_assets) * 100.0)
@@ -147,13 +175,6 @@ def build_trajectory_2027(route_choice, bind_idx, deal_idx, max_rmp, base_res, b
         "Proj_Buffer_Pct": np.round(sim_buffers, 2),
         "Proj_SP500_Bull_Pct": sp500_probs
     })
-st.title("🏦 Global Liquidity & Plumbing Terminal")
-st.caption("Siklus Transmisi Makro: Neraca & Likuiditas (A) -> Valuasi Aset (B) -> Ekonomi Riil (C) -> Efek Balik")
-
-if st.button("🔄 Sinkronisasi Data Terkini"):
-    st.cache_data.clear()
-    st.rerun()
-
 df_forecast = load_csv("data/output/macro_forecast_signals.csv")
 df_regime = load_csv("data/output/regime_scores_daily.csv")
 df_raw = load_csv("data/output/raw_macro_series.csv")
@@ -165,63 +186,86 @@ df_det = load_csv("data/output/rhetoric_headlines_latest.csv")
 df_asum = load_csv("data/output/prediction_audit_summary.csv")
 df_led = load_csv("data/output/prediction_audit_ledger.csv")
 
-if not df_regime.empty and "SOP_Regime" in df_regime.columns and "SOP_Action" in df_regime.columns:
-    latest_sop_regime = str(df_regime["SOP_Regime"].dropna().iloc[-1])
-    if "1B" in latest_sop_regime or "SHOCK" in latest_sop_regime.upper():
-        st.success("🧭 **Mode Proteksi Aktif — Kondisi 1B (Radar Tekanan Likuiditas):** Pangkas eksposur saham berisiko & aset siklikal; alihkan ke instrumen pasar uang (T-Bills/SRBI) & emas; waspadai ketatnya repo tutup buku.")
-    else:
-        latest_sop_action = df_regime["SOP_Action"].dropna().iloc[-1]
-        st.success(f"🧭 **Mode Operasi Aktif — {latest_sop_regime}:** {latest_sop_action}")
+# ==============================================================================
+# BARIS 1: TOP COMMAND BAR (JUDUL + SOP AKTIF + TOMBOL SYNC)
+# ==============================================================================
+h_col1, h_col2, h_col3 = st.columns([2.2, 4.8, 1.0])
+with h_col1:
+    st.markdown("### 🏦 Global Liquidity & Plumbing Terminal")
+    st.caption("Siklus Transmisi Makro: Likuiditas (A) → Valuasi (B) → Ekonomi Riil (C) → Efek Balik")
 
-st.subheader("1. Proyeksi Peluang & Sinyal Kuantitatif (M3)")
-if not df_forecast.empty:
-    raw_guard = str(df_forecast["plumbing_guardrail"].iloc[1]) if len(df_forecast) > 1 else str(df_forecast["plumbing_guardrail"].iloc[0])
-    if "WASPADA" in raw_guard.upper() or "11" in raw_guard:
-        st.info("🛡️ **Batas Pantau Likuiditas:** WASPADA — Bantalan Cadangan Menipis (11%–12%); Tekanan Repo Cenderung Menanjak")
-    else:
-        st.info(f"🛡️ **Batas Pantau Likuiditas:** {raw_guard}")
+with h_col2:
+    if not df_regime.empty and "SOP_Regime" in df_regime.columns and "SOP_Action" in df_regime.columns:
+        latest_sop_regime = str(df_regime["SOP_Regime"].dropna().iloc[-1])
+        if "1B" in latest_sop_regime or "SHOCK" in latest_sop_regime.upper():
+            st.error("🧭 **Mode Proteksi Aktif — Kondisi 1B (Radar Tekanan Likuiditas):** Pangkas eksposur saham berisiko & aset siklikal; alihkan ke instrumen pasar uang (T-Bills/SRBI) & emas; waspadai ketatnya repo tutup buku.")
+        else:
+            latest_sop_action = df_regime["SOP_Action"].dropna().iloc[-1]
+            st.success(f"🧭 **Mode Operasi Aktif — {latest_sop_regime}:** {latest_sop_action}")
 
-    metric_label_map = {
-        0: "Transmisi B: Peluang S&P 500 Naik (+16W)",
-        1: "Simpul C->A: Fed Rate Cut / Pivot (+19W)",
-        2: "Simpul C: Core PCE / Inflasi (+16W)"
-    }
-    cols = st.columns(len(df_forecast))
-    for idx, row in df_forecast.iterrows():
-        with cols[idx]:
-            custom_lbl = metric_label_map.get(idx, f"{row['target_node']} (+{row['horizon_weeks']}W)")
-            st.metric(
-                label=custom_lbl,
-                value=f"{row['bullish_or_up_prob_pct']}%",
-                delta=row["actionable_signal"]
+with h_col3:
+    st.write("")
+    if st.button("🔄 Sinkronisasi Data Terkini", use_container_width=True):
+        st.cache_data.clear()
+        st.rerun()
+
+# ==============================================================================
+# BARIS 2: SPLIT-GRID 2 KOLOM (KIRI: PELUANG M3 | KANAN: TREN SIMPUL A 180D)
+# ==============================================================================
+top_left, top_right = st.columns([1.15, 1.0])
+
+with top_left:
+    st.markdown("**1. Proyeksi Peluang & Sinyal Kuantitatif (M3)**")
+    if not df_forecast.empty:
+        raw_guard = str(df_forecast["plumbing_guardrail"].iloc[1]) if len(df_forecast) > 1 else str(df_forecast["plumbing_guardrail"].iloc[0])
+        guard_text = "WASPADA — Bantalan Cadangan Menipis (11%–12%); Tekanan Repo Cenderung Menanjak" if ("WASPADA" in raw_guard.upper() or "11" in raw_guard) else raw_guard
+        st.warning(f"🛡️ **Batas Pantau Likuiditas:** {guard_text}")
+
+        metric_label_map = {
+            0: "Transmisi B: Peluang S&P 500 Naik (+16W)",
+            1: "Simpul C->A: Fed Rate Cut / Pivot (+19W)",
+            2: "Simpul C: Core PCE / Inflasi (+16W)"
+        }
+        m_cols = st.columns(len(df_forecast))
+        for idx, row in df_forecast.iterrows():
+            with m_cols[idx]:
+                custom_lbl = metric_label_map.get(idx, f"{row['target_node']} (+{row['horizon_weeks']}W)")
+                st.metric(
+                    label=custom_lbl,
+                    value=f"{row['bullish_or_up_prob_pct']}%",
+                    delta=row["actionable_signal"]
+                )
+                driver_txt = str(row["primary_driver"]).replace("Net Liquidity", "Net Fed Liq").replace("Driver:", "").strip()
+                st.caption(f"Faktor Utama: {driver_txt}")
+        st.caption(f"Update Terakhir: {df_forecast['timestamp_utc'].iloc[0]}")
+    else:
+        st.warning("Data proyeksi M3 belum tersedia.")
+
+with top_right:
+    st.markdown("**2. Skor Kondisi Likuiditas (Simpul A — 180D)**")
+    if not df_regime.empty:
+        date_col = df_regime.columns[0]
+        df_regime[date_col] = pd.to_datetime(df_regime[date_col], errors="coerce")
+        score_cols = [c for c in df_regime.columns if "score" in c.lower() or "total" in c.lower()]
+        if score_cols:
+            fig_reg = px.line(
+                df_regime.tail(180),
+                x=date_col,
+                y=score_cols[0],
+                markers=True
             )
-            driver_txt = str(row["primary_driver"]).replace("Net Liquidity", "Net Fed Liq").replace("Driver:", "").strip()
-            st.caption(f"Faktor Utama: {driver_txt}")
-    st.caption(f"Sinkronisasi terakhir: {df_forecast['timestamp_utc'].iloc[0]}")
-else:
-    st.warning("File `macro_forecast_signals.csv` belum ditemukan di GitHub.")
+            fig_reg.add_hline(y=0, line_dash="dash", line_color="gray")
+            fig_reg.update_layout(
+                height=195,
+                margin=dict(l=5, r=5, t=10, b=5),
+                xaxis_title=None,
+                yaxis_title="Skor Fase"
+            )
+            st.plotly_chart(fig_reg, use_container_width=True)
 
-st.divider()
-
-st.subheader("2. Skor Kondisi Likuiditas (Simpul A)")
-if not df_regime.empty:
-    date_col = df_regime.columns[0]
-    df_regime[date_col] = pd.to_datetime(df_regime[date_col], errors="coerce")
-    score_cols = [c for c in df_regime.columns if "score" in c.lower() or "total" in c.lower()]
-    if score_cols:
-        fig_reg = px.line(
-            df_regime.tail(180),
-            x=date_col,
-            y=score_cols[0],
-            title="Tren Kondisi Likuiditas (180D)",
-            markers=True
-        )
-        fig_reg.add_hline(y=0, line_dash="dash", line_color="gray")
-        fig_reg.update_layout(height=350, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_reg, use_container_width=True)
-    with st.expander("Lihat Tabel Skor Fase Terbaru"):
-        st.dataframe(df_regime.tail(10), use_container_width=True)
-
+# ==============================================================================
+# BARIS 3: 9 TAB NAVIGASI UTAMA (COMPACT WORKSPACE)
+# ==============================================================================
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
     "📈 Skenario 2027 & Simulator",
     "🇮🇩 Transmisi Indonesia (M5)",
@@ -239,88 +283,67 @@ with tab1:
     base_sofr = float(df_regime["SOFR_IORB_bps"].dropna().iloc[-1]) if (not df_regime.empty and "SOFR_IORB_bps" in df_regime.columns) else 2.0
     base_bank_assets = float(df_raw["Total_Bank_Assets"].dropna().iloc[-1]) if (not df_raw.empty and "Total_Bank_Assets" in df_raw.columns) else 24000.0
 
-    st.markdown("### 🗺️ Peta Skenario Makro 2027–2028 (3 Rute Strategis)")
-    route_choice = st.selectbox("Pilih Rute Skenario:", [
-        "Rute A (Base Case): Debt Ceiling & Endogenous Fed RMP",
-        "Rute B (Reflation Trap): Second-Wave Inflation & Yield Spike (>5.5%)",
-        "Rute C (Global Friction): Offshore Dollar Squeeze & Foreign UST Selling"
-    ])
+    t1_left, t1_right = st.columns([1.35, 1.0])
+    with t1_left:
+        st.markdown("**🗺️ Peta Skenario Makro 2027–2028 (3 Rute Strategis)**")
+        c_rt1, c_rt2, c_rt3, c_rt4 = st.columns([2.2, 1.0, 1.0, 1.1])
+        month_labels = ("Dec26", "Jan27", "Feb27", "Mar27", "Apr27", "May27", "Jun27", "Jul27", "Aug27", "Sep27", "Oct27", "Nov27", "Dec27")
+        with c_rt1:
+            route_choice = st.selectbox("Pilih Rute Skenario:", [
+                "Rute A (Base Case): Debt Ceiling & Endogenous Fed RMP",
+                "Rute B (Reflation Trap): Second-Wave Inflation & Yield Spike (>5.5%)",
+                "Rute C (Global Friction): Offshore Dollar Squeeze & Foreign UST Selling"
+            ])
+        with c_rt2:
+            bind_month = st.selectbox("Plafon Utang:", month_labels[2:7], index=2)
+        with c_rt3:
+            deal_month = st.selectbox("Kesepakatan:", month_labels[8:12], index=2)
+        with c_rt4:
+            max_rmp = st.slider("Puncak RMP ($B):", 20, 60, 40, step=5)
 
-    sc1, sc2, sc3 = st.columns(3)
-    month_labels = ("Dec26", "Jan27", "Feb27", "Mar27", "Apr27", "May27", "Jun27", "Jul27", "Aug27", "Sep27", "Oct27", "Nov27", "Dec27")
-    with sc1:
-        bind_month = st.selectbox("Bulan Plafon Utang Mengikat:", month_labels[2:7], index=2)
-    with sc2:
-        deal_month = st.selectbox("Proyeksi Kesepakatan Kongres:", month_labels[8:12], index=2)
-    with sc3:
-        max_rmp = st.slider("Puncak Pembelian Fed RMP ($Miliar/Bln):", 20, 60, 40, step=5)
+        df_traj = build_trajectory_2027(route_choice, month_labels.index(bind_month), month_labels.index(deal_month), max_rmp, base_res, base_bank_assets)
 
-    bind_idx = month_labels.index(bind_month)
-    deal_idx = month_labels.index(deal_month)
-    df_traj = build_trajectory_2027(route_choice, bind_idx, deal_idx, max_rmp, base_res, base_bank_assets)
+        g1, g2 = st.columns(2)
+        with g1:
+            fig_dual = make_subplots(specs=[[{"secondary_y": True}]])
+            fig_dual.add_trace(go.Bar(x=df_traj["Bulan"], y=df_traj["Fed_RMP_B"], name="Fed RMP ($B)", marker_color="#1f2937"), secondary_y=False)
+            fig_dual.add_trace(go.Scatter(x=df_traj["Bulan"], y=df_traj["TGA_Balance_B"], name="TGA ($B)", mode="lines+markers", line=dict(color="#dc2626", width=2, dash="dash")), secondary_y=True)
+            fig_dual.update_layout(title="Dual-Axis: Fed RMP vs. Kas TGA", height=225, margin=dict(l=5, r=5, t=30, b=5), legend=dict(orientation="h", y=1.12))
+            st.plotly_chart(fig_dual, use_container_width=True)
+        with g2:
+            fig_sp_traj = px.line(df_traj, x="Bulan", y="Proj_SP500_Bull_Pct", color="Fase", markers=True, title="Proyeksi Peluang S&P 500 (%)")
+            fig_sp_traj.add_hline(y=50, line_dash="dash", line_color="gray")
+            fig_sp_traj.update_layout(height=225, margin=dict(l=5, r=5, t=30, b=5), showlegend=False)
+            st.plotly_chart(fig_sp_traj, use_container_width=True)
 
-    fig_dual = make_subplots(specs=[[{"secondary_y": True}]])
-    fig_dual.add_trace(
-        go.Bar(x=df_traj["Bulan"], y=df_traj["Fed_RMP_B"], name="Fed RMP ($B/bln, Kiri)", marker_color="#1f2937"),
-        secondary_y=False
-    )
-    fig_dual.add_trace(
-        go.Scatter(
-            x=df_traj["Bulan"], y=df_traj["TGA_Balance_B"], name="Saldo TGA ($B, Kanan)",
-            mode="lines+markers", line=dict(color="#dc2626", width=3, dash="dash")
-        ),
-        secondary_y=True
-    )
-    fig_dual.update_layout(
-        title=f"Simulasi Dual-Axis ({route_choice.split(':')[0]}): Fed RMP vs. Kas TGA",
-        height=390,
-        margin=dict(l=10, r=10, t=45, b=10),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
-    )
-    fig_dual.update_yaxes(title_text="Fed RMP ($B/bulan)", secondary_y=False, range=[0, max_rmp + 10])
-    fig_dual.update_yaxes(title_text="Saldo TGA ($B)", secondary_y=True, range=[0, 1150])
-    st.plotly_chart(fig_dual, use_container_width=True)
+    with t1_right:
+        st.markdown("**🧪 Uji Sensitivitas Skenario (1-Langkah)**")
+        s1, s2 = st.columns(2)
+        with s1:
+            delta_tga = st.slider("Perubahan Kas TGA ($B)", -400, 400, 0, step=10)
+            delta_sofr = st.slider("Spread SOFR–IORB (bps)", -5.0, 20.0, 0.0, step=0.5)
+        with s2:
+            delta_dxy_z = st.slider("Lonjakan DXY (Z-Score)", -2.0, 2.0, 0.0, step=0.1)
+            delta_hy_z = st.slider("Tekanan Spread HY (Z)", -1.5, 2.5, 0.0, step=0.1)
 
-    fig_sp_traj = px.line(
-        df_traj, x="Bulan", y="Proj_SP500_Bull_Pct", color="Fase", markers=True,
-        title="Proyeksi Peluang S&P 500 Menguat (%) Sepanjang 2027"
-    )
-    fig_sp_traj.add_hline(y=50, line_dash="dash", line_color="gray")
-    fig_sp_traj.update_layout(height=310, margin=dict(l=10, r=10, t=40, b=10))
-    st.plotly_chart(fig_sp_traj, use_container_width=True)
+        sim_buffer = base_res - ((delta_tga / base_bank_assets) * 100.0)
+        sim_sofr = base_sofr + delta_sofr
+        sim_z_liq = 1.83 - (delta_tga / 150.0)
+        sim_z_dxy = 1.29 + delta_dxy_z
+        veto_plumb = -1.5 if sim_buffer <= 11.0 else (-0.5 if sim_buffer <= 11.8 else 0.2)
+        veto_cred = -0.8 if (0.5 + delta_hy_z) >= 1.5 else 0.0
+        sim_sp500 = round(safe_sigmoid((0.48 * sim_z_liq) - (0.32 * sim_z_dxy) + veto_plumb + veto_cred - 0.15) * 100.0, 1)
 
-    with st.expander("Tabel Proyeksi Bulanan (Des 2026 – Des 2027)"):
-        st.dataframe(df_traj, use_container_width=True, hide_index=True)
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Est. Cadangan Bank", f"{sim_buffer:.2f}%", f"{sim_buffer - base_res:+.2f}%")
+        m2.metric("Est. SOFR–IORB", f"{sim_sofr:+.1f} bps", f"{delta_sofr:+.1f}", delta_color="inverse")
+        m3.metric("Est. Peluang S&P", f"{sim_sp500}%", "EKSPANSIF" if sim_sp500 >= 55 else "DEFENSIF")
 
-    st.divider()
-    st.markdown("### 🗓️ Kalender Tekanan Likuiditas AS (35 Hari)")
-    df_cal = get_calendar_table(days_ahead=35)
-    if not df_cal.empty:
-        st.dataframe(df_cal, use_container_width=True, hide_index=True)
-
-    st.markdown("### 🧪 Uji Sensitivitas Skenario (1-Langkah)")
-    c1, c2 = st.columns(2)
-    with c1:
-        delta_tga = st.slider("Perubahan Kas TGA ($ Miliar)", -400, 400, 0, step=10)
-        delta_sofr = st.slider("Kenaikan Spread SOFR–IORB (bps)", -5.0, 20.0, 0.0, step=0.5)
-    with c2:
-        delta_dxy_z = st.slider("Lonjakan DXY (Z-Score)", -2.0, 2.0, 0.0, step=0.1)
-        delta_hy_z = st.slider("Tekanan Spread HY (Z-Score)", -1.5, 2.5, 0.0, step=0.1)
-
-    sim_buffer = base_res - ((delta_tga / base_bank_assets) * 100.0)
-    sim_sofr = base_sofr + delta_sofr
-    sim_z_liq = 1.83 - (delta_tga / 150.0)
-    sim_z_dxy = 1.29 + delta_dxy_z
-    veto_plumb = -1.5 if sim_buffer <= 11.0 else (-0.5 if sim_buffer <= 11.8 else 0.2)
-    veto_cred = -0.8 if (0.5 + delta_hy_z) >= 1.5 else 0.0
-    sim_sp500 = round(safe_sigmoid((0.48 * sim_z_liq) - (0.32 * sim_z_dxy) + veto_plumb + veto_cred - 0.15) * 100.0, 1)
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Estimasi Cadangan Bank", f"{sim_buffer:.2f}%", f"{sim_buffer - base_res:+.2f}%")
-    m2.metric("Estimasi Spread SOFR–IORB", f"{sim_sofr:+.1f} bps", f"{delta_sofr:+.1f} bps", delta_color="inverse")
-    m3.metric("Estimasi Peluang S&P 500", f"{sim_sp500}%", "EKSPANSIF" if sim_sp500 >= 55 else "DEFENSIF")
+        st.markdown("**🗓️ Kalender Tekanan Likuiditas AS (35 Hari)**")
+        df_cal = get_calendar_table(days_ahead=35)
+        if not df_cal.empty:
+            st.dataframe(df_cal, height=130, use_container_width=True, hide_index=True)
 with tab2:
-    st.markdown("### 🇮🇩 Transmisi Likuiditas & Aset Indonesia (M5)")
     if not df_id.empty:
         latest_id = df_id.iloc[-1]
         c_id1, c_id2, c_id3, c_id4 = st.columns(4)
@@ -337,7 +360,6 @@ with tab2:
 
         col_chart, col_sim = st.columns([1.2, 1])
         with col_chart:
-            st.subheader("📈 Struktur Imbal Hasil Kurva & SBN ID (%)")
             curve_df = pd.DataFrame({
                 "Tenor": ["1. BI-Rate", "2. SRBI 12M", "3. SBN 5Y", "4. SBN 10Y", "5. SBN 20Y"],
                 "Yield (%)": [
@@ -348,15 +370,19 @@ with tab2:
                     latest_id["SBN_20Y"],
                 ]
             })
-            fig_curve = px.line(curve_df, x="Tenor", y="Yield (%)", markers=True)
-            fig_curve.update_layout(height=320, margin=dict(l=10, r=10, t=20, b=10))
+            fig_curve = px.line(curve_df, x="Tenor", y="Yield (%)", markers=True, title="Struktur Imbal Hasil Kurva & SBN ID (%)")
+            fig_curve.update_layout(height=225, margin=dict(l=5, r=5, t=30, b=5))
             st.plotly_chart(fig_curve, use_container_width=True)
 
         with col_sim:
-            st.subheader("🎛️ Simulasi Skenario: Spread & Foreign Flow Pressure Index (FFPI)")
-            sim_sbn10 = st.slider("Simulasi Yield SBN 10Y (%)", 5.50, 10.50, float(latest_id["SBN_10Y"]), 0.05)
-            sim_ust10 = st.slider("Simulasi Yield UST 10Y (%)", 3.00, 6.50, 4.99, 0.05)
-            sim_dxy = st.slider("Simulasi Indeks DXY", 95.0, 135.0, 125.2, 0.5)
+            st.markdown("**🎛️ Simulasi Skenario: Spread & FFPI**")
+            s_c1, s_c2, s_c3 = st.columns(3)
+            with s_c1:
+                sim_sbn10 = st.slider("SBN 10Y (%)", 5.50, 10.50, float(latest_id["SBN_10Y"]), 0.05)
+            with s_c2:
+                sim_ust10 = st.slider("UST 10Y (%)", 3.00, 6.50, 4.99, 0.05)
+            with s_c3:
+                sim_dxy = st.slider("Indeks DXY", 95.0, 135.0, 125.2, 0.5)
 
             sim_spread = round((sim_sbn10 - sim_ust10) * 100, 1)
             sim_score = 35.0 + (22.0 if sim_spread < 250 else (12.0 if sim_spread < 325 else -5.0))
@@ -364,13 +390,13 @@ with tab2:
             sim_score += 25.0
             sim_ffpi = max(0.0, min(100.0, sim_score))
 
-            st.metric("Simulasi Spread SBN10Y - UST10Y", f"{sim_spread:+.1f} bps")
-            st.metric("Simulasi FFPI Score", f"{sim_ffpi:.1f} / 100")
+            sm1, sm2 = st.columns(2)
+            sm1.metric("Simulasi Spread SBN10Y - UST10Y", f"{sim_spread:+.1f} bps")
+            sm2.metric("Simulasi FFPI Score", f"{sim_ffpi:.1f} / 100")
     else:
         st.info("Data Transmisi Indonesia (`indonesia_mirror_daily.csv`) belum tersedia.")
 
 with tab3:
-    st.markdown("### 🎙️ Analisis Komunikasi Bank Sentral & Likuiditas (M8)")
     if not df_rhet.empty:
         latest_rhet = df_rhet.iloc[-1]
         col_r1, col_r2, col_r3, col_r4 = st.columns(4)
@@ -383,30 +409,29 @@ with tab3:
         div_label = "NETRAL — Menanti Katalis Kebijakan" if "NEUTRAL" in raw_div.upper() else raw_div
         raw_ai = str(latest_rhet["AI_Summary"])
         ai_label = "Analisis Deteksi Sinyal Narasi Aktif" if "Mode Leksikal" in raw_ai else raw_ai
-        st.info(f"**⚖️ Divergensi Narasi:** {div_label}  \n**🧠 Catatan:** {ai_label}")
+        st.info(f"**⚖️ Divergensi Narasi:** {div_label} | **🧠 Catatan:** {ai_label}")
 
-        inst_df = pd.DataFrame({
-            "Institusi": ["Federal Reserve (40%)", "Bank of Japan (20%)", "ECB (15%)", "US Treasury (15%)", "Bank Indonesia (10%)"],
-            "Skor": [
-                latest_rhet["Score_FED"],
-                latest_rhet["Score_BOJ"],
-                latest_rhet["Score_ECB"],
-                latest_rhet["Score_UST"],
-                latest_rhet["Score_BI"],
-            ]
-        })
-        fig_inst = px.bar(inst_df, x="Institusi", y="Skor", title="Skor Nada Kebijakan per Institusi (-100 Dovish / +100 Hawkish)")
-        fig_inst.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_inst, use_container_width=True)
-
-        if not df_det.empty:
-            st.subheader("📰 Rilis Kebijakan & Fiskal Terbaru yang Terdeteksi")
-            st.dataframe(df_det[["Date", "Source_Name", "Title", "Item_Score", "Matched_Terms"]], use_container_width=True, hide_index=True)
+        r_left, r_right = st.columns([1.0, 1.3])
+        with r_left:
+            inst_df = pd.DataFrame({
+                "Institusi": ["Fed (40%)", "BoJ (20%)", "ECB (15%)", "UST (15%)", "BI (10%)"],
+                "Skor": [
+                    latest_rhet["Score_FED"],
+                    latest_rhet["Score_BOJ"],
+                    latest_rhet["Score_ECB"],
+                    latest_rhet["Score_UST"],
+                    latest_rhet["Score_BI"],
+                ]
+            })
+            fig_inst = px.bar(inst_df, x="Institusi", y="Skor", title="Skor Nada Kebijakan (-100 Dovish / +100 Hawkish)")
+            fig_inst.update_layout(height=215, margin=dict(l=5, r=5, t=30, b=5))
+            st.plotly_chart(fig_inst, use_container_width=True)
+        with r_right:
+            if not df_det.empty:
+                st.dataframe(df_det[["Date", "Source_Name", "Title", "Item_Score", "Matched_Terms"]], height=215, use_container_width=True, hide_index=True)
     else:
         st.info("Data Komunikasi Bank Sentral (`rhetoric_signals.csv`) belum tersedia.")
-
 with tab4:
-    st.markdown("### 🎯 Forecast Audit Tracker (M9)")
     if not df_asum.empty:
         lat_a = df_asum.iloc[-1]
         ca1, ca2, ca3, ca4 = st.columns(4)
@@ -420,22 +445,11 @@ with tab4:
         st.success(f"**🩺 Status Kalibrasi:** {health_lbl}")
 
         if not df_led.empty:
-            settled_df = df_led[df_led["Audit_Status"] == "SETTLED"]
-            if not settled_df.empty:
-                st.subheader("📊 Akurasi (Hit Rate %) per Target Prediksi")
-                by_metric = (settled_df.groupby("Target_Metric")["Is_Hit"].mean() * 100.0).reset_index()
-                by_metric.columns = ["Target_Metric", "Hit_Rate_Pct"]
-                fig_aud = px.bar(by_metric, x="Target_Metric", y="Hit_Rate_Pct")
-                fig_aud.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
-                st.plotly_chart(fig_aud, use_container_width=True)
-
-            st.subheader("📒 Buku Catatan Audit Terbaru")
-            st.dataframe(df_led.tail(25).iloc[::-1], use_container_width=True, hide_index=True)
+            st.dataframe(df_led.tail(15).iloc[::-1], height=210, use_container_width=True, hide_index=True)
     else:
         st.info("Data Audit Prediksi (`prediction_audit_summary.csv`) belum tersedia.")
 
 with tab5:
-    st.markdown("### 🤖 Pemantauan Perubahan Pola & Detektor Anomali Pasar")
     if not df_ml.empty:
         if "Anomaly_Alert" in df_ml.columns:
             anom_msg = str(df_ml["Anomaly_Alert"].iloc[-1])
@@ -454,26 +468,25 @@ with tab5:
         if "Rolling_Corr_90d" in df_ml.columns:
             c_ml3.metric("Korelasi Bergulir 90D (Liq->SP500)", f"{df_ml['Rolling_Corr_90d'].iloc[-1]:+.2f}", f"Residual Z: {df_ml['Structural_Residual_Z'].iloc[-1]:+.2f}")
 
-        d_ml_col = df_ml.columns[0]
-        df_ml[d_ml_col] = pd.to_datetime(df_ml[d_ml_col], errors="coerce")
-        fig_ml = px.area(
-            df_ml.tail(250), x=d_ml_col, y="ML_Stress_Regime_Prob_Pct",
-            title="Grafik Risiko Tekanan Likuiditas (250 Hari Bursa)"
-        )
-        fig_ml.add_hline(y=60, line_dash="dash", line_color="red")
-        fig_ml.update_layout(height=340, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_ml, use_container_width=True)
-
-        df_ml_disp = df_ml.tail(10).copy()
-        if "ML_Regime_Label" in df_ml_disp.columns:
-            df_ml_disp["ML_Regime_Label"] = df_ml_disp["ML_Regime_Label"].astype(str).str.replace(
-                "STATE 4: SYSTEMIC LIQUIDITY SHOCK", "KONDISI 4: TEKANAN LIKUIDITAS SISTEMIK (Akut)", regex=False
-            )
-        st.dataframe(df_ml_disp, use_container_width=True)
+        ml_left, ml_right = st.columns([1.2, 1.0])
+        with ml_left:
+            d_ml_col = df_ml.columns[0]
+            df_ml[d_ml_col] = pd.to_datetime(df_ml[d_ml_col], errors="coerce")
+            fig_ml = px.area(df_ml.tail(250), x=d_ml_col, y="ML_Stress_Regime_Prob_Pct", title="Grafik Risiko Tekanan Likuiditas (250 Hari Bursa)")
+            fig_ml.add_hline(y=60, line_dash="dash", line_color="red")
+            fig_ml.update_layout(height=215, margin=dict(l=5, r=5, t=30, b=5))
+            st.plotly_chart(fig_ml, use_container_width=True)
+        with ml_right:
+            df_ml_disp = df_ml.tail(10).copy()
+            if "ML_Regime_Label" in df_ml_disp.columns:
+                df_ml_disp["ML_Regime_Label"] = df_ml_disp["ML_Regime_Label"].astype(str).str.replace(
+                    "STATE 4: SYSTEMIC LIQUIDITY SHOCK", "KONDISI 4: TEKANAN LIKUIDITAS SISTEMIK (Akut)", regex=False
+                )
+            st.dataframe(df_ml_disp, height=215, use_container_width=True)
 
 with tab6:
     if not df_backtest.empty:
-        st.dataframe(df_backtest, use_container_width=True)
+        st.dataframe(df_backtest, height=290, use_container_width=True)
 
 with tab7:
     if not df_raw.empty:
@@ -481,7 +494,7 @@ with tab7:
         selected_series = st.multiselect("Pilih Seri Indikator:", num_cols, default=num_cols[:2] if len(num_cols) >= 2 else num_cols)
         if selected_series:
             fig_raw = px.line(df_raw.tail(250), x=df_raw.columns[0], y=selected_series, title="Pergerakan Historis Seri Terpilih")
-            fig_raw.update_layout(height=380, margin=dict(l=10, r=10, t=40, b=10))
+            fig_raw.update_layout(height=240, margin=dict(l=5, r=5, t=30, b=5))
             st.plotly_chart(fig_raw, use_container_width=True)
 
 with tab8:
@@ -493,7 +506,7 @@ with tab8:
     }
     df_dict = load_csv(file_map[pilihan_kamus])
     if not df_dict.empty:
-        st.dataframe(df_dict, use_container_width=True)
+        st.dataframe(df_dict, height=250, use_container_width=True)
 
 with tab9:
     sop_table = pd.DataFrame([
@@ -522,4 +535,4 @@ with tab9:
             "Fokus Alokasi Aset": "Keluar dari saham siklikal & obligasi korporasi berisiko; parkirkan modal pada obligasi negara kualitas tinggi & kas."
         }
     ])
-    st.dataframe(sop_table, use_container_width=True)
+    st.dataframe(sop_table, height=250, use_container_width=True)
