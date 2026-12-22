@@ -19,7 +19,7 @@ st.set_page_config(
 # Compact Institutional Terminal CSS (Zero-Scroll Layout 100% Viewport)
 st.markdown("""
 <style>
-       .block-container {
+    .block-container {
         padding-top: 3.1rem !important;
         padding-bottom: 0.5rem !important;
         padding-left: 1.5rem !important;
@@ -31,7 +31,6 @@ st.markdown("""
         margin-top: 0 !important;
         margin-bottom: 0.15rem !important;
     }
-
     header[data-testid="stHeader"] {
         height: 2rem !important;
     }
@@ -102,27 +101,25 @@ def get_calendar_table(days_ahead=35):
         for d, cat, desc in tax_dates:
             events.append((d, cat, desc))
         for m in qra_months:
-                    events.append(...) # Baris 105 (8 spasi)
-        for m in range(1, 13): # Baris 106 (8 spasi - sejajar baris 105)
-            last_day = calendar.monthrange(y, m)[1] # Baris 107 (12 spasi - menjorok 4 spasi)
-            events.append((datetime(y, m, 15).date(), "Settlement Kupon Obligasi", "Penyelesaian Kupon UST Pertengahan Bulan")) # Baris 108 (12 spasi)
-            if m == 12: # Baris 109 (12 spasi)
-                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Akhir Tahun", "Rekonsiliasi Akhir Tahun & Settlement (Risiko Repo Puncak)")) # Baris 110 (16 spasi)
-            elif m in qend_months: # Baris 111 (12 spasi)
-                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Kuartalan", f"Tutup Buku Kuartal Q{m//3} & Month-End Settlement")) # Baris 112 (16 spasi)
-            else: # Baris 113 (12 spasi)
-                events.append((datetime(y, m, last_day).date(), "Settlement Akhir Bulan", "Month-End Treasury Settlement & Window Dressing")) # Baris 114 (16 spasi)
-
+            events.append((datetime(y, m, 1).date(), "Pengumuman QRA Kemenkeu AS", "Rilis Jadwal Lelang Obligasi Treasury (Quarterly Refunding)"))
+        for m in range(1, 13):
+            last_day = calendar.monthrange(y, m)[1]
+            events.append((datetime(y, m, 15).date(), "Settlement Kupon Obligasi", "Penyelesaian Kupon UST Pertengahan Bulan"))
+            if m == 12:
+                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Akhir Tahun", "Rekonsiliasi Akhir Tahun & Settlement (Risiko Repo Puncak)"))
+            elif m in qend_months:
+                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Kuartalan", f"Tutup Buku Kuartal Q{m//3} & Month-End Settlement"))
+            else:
+                events.append((datetime(y, m, last_day).date(), "Settlement Akhir Bulan", "Month-End Treasury Settlement & Window Dressing"))
 
     rows = []
-        norm_events = []
+    norm_events = []
     for ev in events:
         if isinstance(ev, (tuple, list)) and len(ev) >= 3:
             dt_val = ev[0].date() if hasattr(ev[0], "date") and callable(ev[0].date) else pd.to_datetime(ev[0]).date()
             norm_events.append((dt_val, ev[1], ev[2]))
 
     for ev_date, cat, desc in sorted(norm_events, key=lambda x: x[0]):
-
         diff = (ev_date - today).days
         if 0 <= diff <= days_ahead:
             rows.append({
@@ -189,6 +186,7 @@ def build_trajectory_2027(route_choice, bind_idx, deal_idx, max_rmp, base_res, b
         "Proj_Buffer_Pct": np.round(sim_buffers, 2),
         "Proj_SP500_Bull_Pct": sp500_probs
     })
+
 df_forecast = load_csv("data/output/macro_forecast_signals.csv")
 df_regime = load_csv("data/output/regime_scores_daily.csv")
 df_raw = load_csv("data/output/raw_macro_series.csv")
@@ -276,7 +274,6 @@ with top_right:
                 yaxis_title="Skor Fase"
             )
             st.plotly_chart(fig_reg, use_container_width=True)
-
 # ==============================================================================
 # BARIS 3: 9 TAB NAVIGASI UTAMA (COMPACT WORKSPACE)
 # ==============================================================================
@@ -357,6 +354,7 @@ with tab1:
         df_cal = get_calendar_table(days_ahead=35)
         if not df_cal.empty:
             st.dataframe(df_cal, height=130, use_container_width=True, hide_index=True)
+
 with tab2:
     if not df_id.empty:
         latest_id = df_id.iloc[-1]
@@ -445,6 +443,8 @@ with tab3:
                 st.dataframe(df_det[["Date", "Source_Name", "Title", "Item_Score", "Matched_Terms"]], height=215, use_container_width=True, hide_index=True)
     else:
         st.info("Data Komunikasi Bank Sentral (`rhetoric_signals.csv`) belum tersedia.")
+
+
 with tab4:
     if not df_asum.empty:
         lat_a = df_asum.iloc[-1]
