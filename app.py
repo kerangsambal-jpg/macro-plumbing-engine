@@ -523,28 +523,28 @@ with tab8:
 with tab9:
     sop_table = pd.DataFrame([
         {
-            "Rezim Sistem": "1. Liquidity Squeeze & Stagflation Lite",
-            "Kondisi Simpul A-B-C": "A: MERAH, B: MERAH, C: HIJAU (Cadangan ~11.4%, HY > 3.8%)",
-            "Sinyal Modul 3": "S&P 500 < 35%, Fed Cut < 30%, Core PCE > 70%",
-            "Fokus Alokasi Aset": "Defensif & lindung nilai inflasi: kurangi leverage ekuitas, pegang kas berbunga tinggi (T-Bills/SRBI) & komoditas/emas, hindari long-duration."
+            "Rezim Sistem": "1B. Liquidity Squeeze & Year-End Window Dressing",
+            "Kondisi Simpul A-B-C": "A: MERAH (Cadangan ~11.35%), B: KUNING, C: HIJAU",
+            "Sinyal Modul 3": "S&P 500 < 50%, Fed Cut < 30%, Core PCE > 70%",
+            "Fokus Alokasi & Aturan Pemulihan": "Mode Proteksi: T-Bills/SRBI & emas. Keluar hanya setelah Januari W1–W2 (melewati 15 Jan) terkonfirmasi: SOFR-IORB normal, ResZ -> 0, & Cadangan > 11.0%."
         },
         {
-            "Rezim Sistem": "2. Plumbing Break & Fed Rescue (RMP / Pivot)",
-            "Kondisi Simpul A-B-C": "A: MERAH EKSTREM (Cadangan <= 11.0%, SOFR-IORB >= +8 bps), B: MERAH",
-            "Sinyal Modul 3": "Fed Cut > 60% (Repo Veto / US Labor Trigger >= 0.50%)",
-            "Fokus Alokasi Aset": "Akumulasi bertahap obligasi pemerintah tenor menengah-panjang (UST/SUN) dan emas menjelang injeksi likuiditas darurat RMP/SRF."
+            "Rezim Sistem": "2. Plumbing Break & Hard Override (Circuit Breaker)",
+            "Kondisi Simpul A-B-C": "A: MERAH EKSTREM (Cadangan <= 11.0% atau SOFR-IORB >= +8 bps) & ResZ <= -2.0",
+            "Sinyal Modul 3": "Fed Cut > 60% / Aktivasi Darurat SRF atau RMP",
+            "Fokus Alokasi & Aturan Pemulihan": "De-risking maksimal ke kas & emas; tranche re-entry obligasi hanya di tenor pendek–menengah (2Y–5Y) sampai slope 20Y–5Y positif. De-escalation bertahap."
         },
         {
             "Rezim Sistem": "3. Goldilocks / Liquidity Expansion",
             "Kondisi Simpul A-B-C": "A: HIJAU, B: HIJAU, C: HIJAU (Cadangan > 12%, Net Liq naik)",
             "Sinyal Modul 3": "S&P 500 > 60%, Core PCE < 50%",
-            "Fokus Alokasi Aset": "Risk-On penuh: perbesar alokasi pada ekuitas pertumbuhan (growth/tech), aset berisiko global, dan pasar berkembang (EM/IHSG)."
+            "Fokus Alokasi & Aturan Pemulihan": "Risk-On penuh: perbesar alokasi pada ekuitas pertumbuhan (growth/tech), aset berisiko global, dan pasar berkembang (EM/IHSG)."
         },
         {
             "Rezim Sistem": "4. Recessionary De-leveraging",
             "Kondisi Simpul A-B-C": "A: KUNING/HIJAU, B: MERAH (HY > 4.5%, VIX > 25), C: MERAH (Labor >= 0.50%)",
             "Sinyal Modul 3": "S&P 500 < 35%, Fed Cut > 70%",
-            "Fokus Alokasi Aset": "Keluar dari saham siklikal & obligasi korporasi berisiko; parkirkan modal pada obligasi negara kualitas tinggi & kas."
+            "Fokus Alokasi & Aturan Pemulihan": "Keluar dari saham siklikal & obligasi korporasi berisiko; parkirkan modal pada obligasi negara kualitas tinggi & kas."
         }
     ])
     st.dataframe(sop_table, height=250, use_container_width=True)
