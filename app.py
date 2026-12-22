@@ -115,11 +115,14 @@ def get_calendar_table(days_ahead=35):
 
 
     rows = []
-    norm_events = [
-        (ev[0].date() if hasattr(ev[0], "date") else pd.to_datetime(ev[0]).date(), ev[1], ev[2])
-        for ev in events
-    ]
-    for ev_date, cat, desc in sorted(events, key=lambda x: x[0]):
+        norm_events = []
+    for ev in events:
+        if isinstance(ev, (tuple, list)) and len(ev) >= 3:
+            dt_val = ev[0].date() if hasattr(ev[0], "date") and callable(ev[0].date) else pd.to_datetime(ev[0]).date()
+            norm_events.append((dt_val, ev[1], ev[2]))
+
+    for ev_date, cat, desc in sorted(norm_events, key=lambda x: x[0]):
+
         diff = (ev_date - today).days
         if 0 <= diff <= days_ahead:
             rows.append({
