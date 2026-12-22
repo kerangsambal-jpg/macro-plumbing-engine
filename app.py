@@ -288,26 +288,33 @@ with tabs[2]:
 
 # TAB 4: PETA SKENARIO 2027-2028 (3 RUTE)
 with tabs[3]:
-    scen_df = pd.DataFrame([
-        {
-            "Rute Skenario": "Rute 1: Soft Landing & Reflasi Terkendali",
-            "Pemicu Pipa": "Cadangan > 11.8%, SOFR-IORB < +3 bps, Core PCE melandai",
-            "Transisi 2028+ (G-SIB Yearly Avg)": "Volatilitas Year-End Turn menyusut signifikan",
-            "Alokasi Taktis": "Buka kunci SBN 10Y-20Y + Overweight Ekuitas Kualitas",
-        },
-        {
+    scen_rows = [
+        [
+            "Rute 1: Soft Landing & Reflasi",
+            "Cadangan > 11.8%, SOFR-IORB < +3 bps, Core PCE melandai",
+            "Volatilitas Year-End Turn menyusut signifikan",
+            "Buka kunci SBN 10Y-20Y + Overweight Ekuitas Kualitas",
+        ],
+        [
             "Rute 2: Plumbing Squeeze / Year-End Stress",
-            "Pemicu Pipa": "Cadangan <= 11.0% atau SOFR-IORB >= +8 bps (ResZ <= -2.0)",
-            "Transisi 2028+ (G-SIB Yearly Avg)": "Transisi belum aktif (2026-2027 masih snapshot desember)",
-            "Alokasi Taktis": "Hard Override Kondisi 2: Parkir di T-Bills / SRBI 12M",
-        },
-        {
+            "Cadangan <= 11.0% atau SOFR-IORB >= +8 bps (ResZ <= -2.0)",
+            "Transisi belum aktif (2026-2027 masih snapshot Desember)",
+            "Hard Override Kondisi 2: Parkir di T-Bills / SRBI 12M",
+        ],
+        [
             "Rute 3: Stagflasi Fiskal & Steepener",
-            "Pemicu Pipa": "Penerbitan UST tinggi + Core PCE membandel",
-            "Transisi 2028+ (G-SIB Yearly Avg)": "Term premium jangka panjang tetap tinggi",
-            "Alokasi Taktis": "Kunci durasi di SBN 2Y-5Y, hindari durasi panjang",
-        },
-    ])
+            "Penerbitan UST tinggi + Core PCE membandel",
+            "Term premium jangka panjang tetap tinggi",
+            "Kunci durasi di SBN 2Y-5Y, hindari durasi panjang",
+        ],
+    ]
+    scen_cols = [
+        "Rute Skenario",
+        "Pemicu Pipa",
+        "Transisi 2028+ (G-SIB Yearly Avg)",
+        "Alokasi Taktis",
+    ]
+    scen_df = pd.DataFrame(scen_rows, columns=scen_cols)
     st.dataframe(scen_df, width="stretch", height=300, hide_index=True)
 
 # TAB 5: INDONESIA MIRROR ENGINE
