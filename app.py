@@ -111,11 +111,13 @@ def get_calendar_table(days_ahead=35):
             elif m == 12:
                 if y <= 2027:
                     gsib_desc = "Rekonsiliasi Akhir Tahun & Snapshot G-SIB (Risiko Repo Puncak)"
-            elif y <= 2030:
+                elif y <= 2030:
                     gsib_desc = "Transisi Yearly Averaging G-SIB (Efek Window Dressing Mulai Mereda)"
-            else:
+                else:
                     gsib_desc = "Aturan Penuh Yearly Averaging G-SIB (Window Dressing Akhir Tahun Minimal)"
                 events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Akhir Tahun", gsib_desc))
+            else:
+                events.append((datetime(y, m, last_day).date(), "Settlement Akhir Bulan", "Month-End Treasury Settlement & Window Dressing"))
 
     rows = []
     for ev_date, cat, desc in sorted(events, key=lambda x: x[0]):
