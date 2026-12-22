@@ -33,6 +33,12 @@ def get_series_value_on_or_after(df_raw, date_col, val_col, target_date_str):
     if sub.empty:
         return None
     return float(sub.iloc[0][val_col])
+
+def get_seasonality_tag(date_str):
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    if dt.month == 12 and dt.day >= 15 and dt.year <= 2027:
+        return "YEAR_END_TURN"
+    return "NORMAL"
 def build_predictions_from_history():
     records = []
     if not os.path.exists(FORECAST_CSV):
@@ -47,7 +53,6 @@ def build_predictions_from_history():
     fed_col = find_col(df_fc, ["fed", "cut", "rate"])
     pce_col = find_col(df_fc, ["pce", "inflation", "core"])
 
-    # Fallback jika nama kolom probabilitas memakai angka/urutan standar
     num_cols = [c for c in df_fc.columns if c != date_col and pd.api.types.is_numeric_dtype(df_fc[c])]
     if sp_col is None and len(num_cols) >= 1:
         sp_col = num_cols[0]
@@ -74,6 +79,7 @@ def build_predictions_from_history():
     for _, row in sampled.iterrows():
         dt_str = str(row[date_col])
         dt_obj = datetime.strptime(dt_str, "%Y-%m-%d")
+        s_tag = get_seasonality_tag(dt_str)
         for col_name, id_tag, metric_name, horizon in targets:
             if col_name and pd.notna(row[col_name]):
                 prob = float(row[col_name])
@@ -82,6 +88,7 @@ def build_predictions_from_history():
                 records.append({
                     "Pred_ID": f"{dt_str}_{id_tag}",
                     "Pred_Date": dt_str,
+                    "Seasonality_Tag": s_tag,
                     "Target_Metric": metric_name,
                     "Horizon_Days": horizon,
                     "Eval_Date": (dt_obj + timedelta(days=horizon)).strftime("%Y-%m-%d"),
@@ -96,13 +103,13 @@ def run_prediction_auditor():
 
     new_preds = build_predictions_from_history()
     if not new_preds:
-        # Buat file ringkasan default agar Telegram & Streamlit tetap aktif
         pd.DataFrame([{
             "Audit_Date": today_str,
             "Total_Predictions": 0,
             "Settled_Count": 0,
             "Pending_Count": 0,
             "Overall_Hit_Rate_Pct": 0.0,
+            "Ex_YearEnd_Hit_Rate_Pct": 0.0,
             "Mean_Brier_Score": 0.0,
             "Model_Health_Status": "INITIALIZING (Menunggu Siklus Forecast)",
         }]).to_csv(SUMMARY_CSV, index=False)
@@ -111,6 +118,8 @@ def run_prediction_auditor():
     df_new = pd.DataFrame(new_preds)
     if os.path.exists(LEDGER_CSV):
         df_old = pd.read_csv(LEDGER_CSV)
+        if "Seasonality_Tag" not in df_old.columns:
+            df_old["Seasonality_Tag"] = df_old["Pred_Date"].astype(str).apply(get_seasonality_tag)
         existing_ids = set(df_old["Pred_ID"].astype(str))
         df_add = df_new[~df_new["Pred_ID"].isin(existing_ids)].copy()
         for col in ["Actual_Outcome", "Is_Hit", "Brier_Score", "Audit_Status"]:
@@ -172,8 +181,10 @@ def run_prediction_auditor():
         hit_rate = round(float(settled["Is_Hit"].mean()) * 100.0, 1)
         avg_brier = round(float(settled["Brier_Score"].mean()), 4)
         settled_cnt = int(len(settled))
+        normal_settled = settled[settled["Seasonality_Tag"] == "NORMAL"]
+        ex_ye_hit = round(float(normal_settled["Is_Hit"].mean()) * 100.0, 1) if not normal_settled.empty else hit_rate
     else:
-        hit_rate, avg_brier, settled_cnt = 0.0, 0.0, 0
+        hit_rate, ex_ye_hit, avg_brier, settled_cnt = 0.0, 0.0, 0.0, 0
 
     if settled_cnt == 0:
         health = "WARMING UP (Menunggu Jatuh Tempo Horizon 16W-19W)"
@@ -190,10 +201,11 @@ def run_prediction_auditor():
         "Settled_Count": settled_cnt,
         "Pending_Count": pending_cnt,
         "Overall_Hit_Rate_Pct": hit_rate,
+        "Ex_YearEnd_Hit_Rate_Pct": ex_ye_hit,
         "Mean_Brier_Score": avg_brier,
         "Model_Health_Status": health,
     }]).to_csv(SUMMARY_CSV, index=False)
-    print(f"[DONE] Modul 9 Audit | Total: {len(df_ledger)} | Settled: {settled_cnt} | Hit Rate: {hit_rate}%")
+    print(f"[DONE] Modul 9 Dual-Ledger Audit | Settled: {settled_cnt} | Hit: {hit_rate}% | Ex-YE Hit: {ex_ye_hit}%")
 
 if __name__ == "__main__":
     run_prediction_auditor()
