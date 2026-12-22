@@ -115,7 +115,7 @@ def get_calendar_table(days_ahead=35):
 
 
     rows = []
-        norm_events = [
+    norm_events = [
         (ev[0].date() if hasattr(ev[0], "date") else pd.to_datetime(ev[0]).date(), ev[1], ev[2])
         for ev in events
     ]
