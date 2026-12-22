@@ -102,16 +102,17 @@ def get_calendar_table(days_ahead=35):
         for d, cat, desc in tax_dates:
             events.append((d, cat, desc))
         for m in qra_months:
-            events.append((datetime(y, m, 4).date(), "Pengumuman QRA Treasury", "US Treasury Quarterly Refunding Announcement"))
-            for m in range(1, 13):
-            last_day = calendar.monthrange(y, m)[1]
-            events.append((datetime(y, m, 15).date(), "Settlement Kupon Obligasi", "Penyelesaian Kupon UST Pertengahan Bulan"))
-            if m == 12:
-                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Akhir Tahun", "Rekonsiliasi Akhir Tahun & Settlement (Risiko Repo Puncak)"))
-            elif m in qend_months:
-                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Kuartalan", f"Tutup Buku Kuartal Q{m//3} & Month-End Settlement"))
-            else:
-                events.append((datetime(y, m, last_day).date(), "Settlement Akhir Bulan", "Month-End Treasury Settlement & Window Dressing"))
+                    events.append(...) # Baris 105 (8 spasi)
+        for m in range(1, 13): # Baris 106 (8 spasi - sejajar baris 105)
+            last_day = calendar.monthrange(y, m)[1] # Baris 107 (12 spasi - menjorok 4 spasi)
+            events.append((datetime(y, m, 15).date(), "Settlement Kupon Obligasi", "Penyelesaian Kupon UST Pertengahan Bulan")) # Baris 108 (12 spasi)
+            if m == 12: # Baris 109 (12 spasi)
+                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Akhir Tahun", "Rekonsiliasi Akhir Tahun & Settlement (Risiko Repo Puncak)")) # Baris 110 (16 spasi)
+            elif m in qend_months: # Baris 111 (12 spasi)
+                events.append((datetime(y, m, last_day).date(), "Penutupan Neraca G-SIB Kuartalan", f"Tutup Buku Kuartal Q{m//3} & Month-End Settlement")) # Baris 112 (16 spasi)
+            else: # Baris 113 (12 spasi)
+                events.append((datetime(y, m, last_day).date(), "Settlement Akhir Bulan", "Month-End Treasury Settlement & Window Dressing")) # Baris 114 (16 spasi)
+
 
     rows = []
     for ev_date, cat, desc in sorted(events, key=lambda x: x[0]):
