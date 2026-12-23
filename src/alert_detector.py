@@ -98,6 +98,7 @@ def run_alert_detector():
     srf_c, srf_p = get_last_two(df_raw, ["srf", "rpontsyd", "fed_repo"])
     if srf_c is not None and srf_c > 5.0 and srf_p <= 5.0:
         add_alert("TIER-1", "M1", "Penggunaan Fasilitas Darurat Repo Fed > $5B", f"Lonjakan ke ${srf_c:.1f}B")
+
     # 7. Skor Simpul A, B, C bergeser >= +-1.5 poin
     for tag, kws in [("Simpul A", ["simpul_a", "score_a"]), ("Simpul B", ["simpul_b", "score_b"]), ("Simpul C", ["simpul_c", "score_c"])]:
         sc_c, sc_p = get_last_two(df_reg, kws)
@@ -130,23 +131,28 @@ def run_alert_detector():
                 lbl = str(df_fc[tgt_col].iloc[-3 + i])
                 add_alert("TIER-2", "M3", f"Lonjakan Probabilitas {lbl}", f"{p_old:.1f}% -> {p_now:.1f}%")
 
-    # 12. USD/IDR bergerak >= +-0.75% harian
+    # 12. USD/IDR bergerak >= +-1.0% (TIER-1) atau >= +-0.75% (TIER-3)
     idr_c, idr_p = get_last_two(df_id, ["usd_idr"])
     if idr_c is not None and idr_p > 0:
         pct_chg = ((idr_c - idr_p) / idr_p) * 100.0
-        if abs(pct_chg) >= 0.75:
-            add_alert("TIER-3", "M5", "Volatilitas Harian USD/IDR (>= 0.75%)", f"Rp {idr_p:,.0f} -> Rp {idr_c:,.0f} ({pct_chg:+.2f}%)")
+        if abs(pct_chg) >= 1.0:
+            add_alert("TIER-1", "M5-ID", "Guncangan Kurs USD/IDR Ekstrem (>= 1.0%)", f"Rp {idr_p:,.0f} -> Rp {idr_c:,.0f} ({pct_chg:+.2f}%)")
+        elif abs(pct_chg) >= 0.75:
+            add_alert("TIER-3", "M5-ID", "Volatilitas Harian USD/IDR (>= 0.75%)", f"Rp {idr_p:,.0f} -> Rp {idr_c:,.0f} ({pct_chg:+.2f}%)")
 
-    # 13. Foreign Flow Pressure Index (FFPI) >= 85 atau berubah >= +-10 poin
+    # 13. Foreign Flow Pressure Index (FFPI) >= 95 (TIER-1) atau >= 85 (TIER-3)
     ff_c, ff_p = get_last_two(df_id, ["foreign_flow_pressure", "ffpi"])
-    if ff_c is not None and ((ff_c >= 85.0 and ff_p < 85.0) or abs(ff_c - ff_p) >= 10.0):
-        add_alert("TIER-3", "M5", "Tekanan Arus Asing Ekstrem (FFPI)", f"{ff_p:.1f} -> {ff_c:.1f} / 100")
+    if ff_c is not None:
+        if ff_c >= 95.0 and ff_p < 95.0:
+            add_alert("TIER-1", "M5-ID", "Outflow Asing Maksimal (FFPI >= 95)", f"{ff_p:.1f} -> {ff_c:.1f} / 100")
+        elif (ff_c >= 85.0 and ff_p < 85.0) or abs(ff_c - ff_p) >= 10.0:
+            add_alert("TIER-3", "M5-ID", "Tekanan Arus Asing Ekstrem (FFPI)", f"{ff_p:.1f} -> {ff_c:.1f} / 100")
 
     # 14. Kurva SBN 20Y-5Y keluar dari inversi (> +25 bps) saat Cadangan > 11.5%
     slp_c, slp_p = get_last_two(df_id, ["slope_20y_vs_5y"])
     if slp_c is not None and res_c is not None:
         if slp_c > 25.0 and slp_p <= 25.0 and res_c > 11.5:
-            add_alert("TIER-3", "M5", "Syarat Bull Steepening & Gate SBN Terpenuhi", f"Slope 20Y-5Y: {slp_c:+.1f} bps | Cadangan: {res_c:.2f}%")
+            add_alert("TIER-3", "M5-ID", "Syarat Bull Steepening & Gate SBN Terpenuhi", f"Slope 20Y-5Y: {slp_c:+.1f} bps | Cadangan: {res_c:.2f}%")
 
     # 15. Divergensi Retorika Sentral (M8) & Status Audit (M9)
     div_col = find_col(df_rhet, ["divergence_status"])
