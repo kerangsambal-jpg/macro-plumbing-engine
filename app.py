@@ -1,4 +1,5 @@
 import os
+import json
 import glob
 import calendar
 from datetime import datetime
@@ -15,6 +16,25 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed"
 )
+
+# Real-Time 15-Trigger Alert Banner & Toast Notification
+alert_json_path = "data/output/active_alerts.json"
+if os.path.exists(alert_json_path):
+    try:
+        with open(alert_json_path, "r", encoding="utf-8") as f:
+            alert_data = json.load(f)
+        if alert_data.get("alert_count", 0) > 0:
+            sev = alert_data.get("severity", "")
+            items = alert_data.get("alerts", [])
+            summary_txt = " | ".join([f"[{a['tier']}] {a['title']} ({a['detail']})" for a in items])
+            if sev == "CRITICAL_TIER_1":
+                st.toast(f"🚨 CRITICAL OVERRIDE ALERT ({len(items)} pemicu)!", icon="🚨")
+                st.error(f"🚨 **PERINGATAN KRITIS TERDETEKSI ({alert_data.get('timestamp_utc')}):** {summary_txt}")
+            else:
+                st.toast(f"⚠️ Pergeseran Signifikan ({len(items)} pemicu)!", icon="⚠️")
+                st.warning(f"⚠️ **PERGESERAN SIGNIFIKAN TERDETEKSI ({alert_data.get('timestamp_utc')}):** {summary_txt}")
+    except Exception:
+        pass
 
 # Compact Institutional Terminal CSS (Zero-Scroll Layout 100% Viewport)
 st.markdown("""
