@@ -1,0 +1,57 @@
+name: Silent Tier-1 Critical Override Sentinel
+
+on:
+  schedule:
+    # Patroli senyap pada jendela pasar krusial (Senin-Jumat):
+    # 06:30 UTC (13:30 WIB - Sesi Siang BI/Asia)
+    # 09:30 UTC (16:30 WIB - Tutup Pasar ID & Lelang SRBI/SBN)
+    # 14:30 UTC (21:30 WIB - Buka Pasar AS & Rilis Data Makro)
+    # 20:30 UTC (03:30 WIB - Rilis Repo OFR / NY Fed & Tutup Pasar AS)
+    - cron: '30 6,9,14,20 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tier1-sentinel-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Refresh Core Plumbing, ML & Indonesia Mirror Data
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          python src/fetch_api_data.py
+          python src/ml_regime_engine.py
+          python src/indonesia_mirror_engine.py
+
+      - name: Run 15-Trigger Alert Detector
+        run: python src/alert_detector.py
+
+      - name: Fire Instant Telegram Alert ONLY if Tier-1 Triggered
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python src/silent_tier1_sentinel.py
+
+      - name: Save Sentinel State & Alerts to Repo
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Actions"
+          git add data/output/
+          git diff --quiet && git diff --staged --quiet || git commit -m "Silent Sentinel: update Tier-1 state & alerts"
+          git push
