@@ -45,6 +45,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python src/regime_scoring_engine.py
+
       - name: Run Module 8 Central Bank Rhetoric Engine (With Auto-Retry)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -62,6 +63,9 @@ jobs:
       - name: Run Module 9 Self-Auditing Prediction Tracker
         run: python src/prediction_auditor.py
 
+      - name: Run 15-Trigger Alert Detector
+        run: python src/alert_detector.py
+
       - name: Send Module 8, 5 & 9 Telegram Alert
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -75,3 +79,4 @@ jobs:
           git add data/output/
           git diff --quiet && git diff --staged --quiet || git commit -m "Auto-update daily macro liquidity, rhetoric, Indonesia mirror & audit"
           git push
+
