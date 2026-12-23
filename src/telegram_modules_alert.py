@@ -12,6 +12,14 @@ def send_combined_alert():
 
     parts = []
 
+    # 0. Sisipkan 15-Trigger Alert Prefix di posisi teratas jika ada perubahan signifikan
+    prefix_path = "data/output/telegram_alert_prefix.txt"
+    if os.path.exists(prefix_path):
+        with open(prefix_path, "r", encoding="utf-8") as f:
+            alert_prefix = f.read().strip()
+        if alert_prefix:
+            parts.append(alert_prefix)
+
     rhet_csv = "data/output/rhetoric_signals.csv"
     if os.path.exists(rhet_csv):
         r = pd.read_csv(rhet_csv).iloc[-1]
@@ -35,7 +43,7 @@ def send_combined_alert():
             f"🧭 Postur RI: *{m['Indonesia_Posture']}*"
         )
 
-        audit_csv = "data/output/prediction_audit_summary.csv"
+    audit_csv = "data/output/prediction_audit_summary.csv"
     if os.path.exists(audit_csv):
         a = pd.read_csv(audit_csv).iloc[-1]
         ex_ye = a["Ex_YearEnd_Hit_Rate_Pct"] if "Ex_YearEnd_Hit_Rate_Pct" in a else a["Overall_Hit_Rate_Pct"]
@@ -45,6 +53,7 @@ def send_combined_alert():
             f"• Akurasi (Hit Rate): *{a['Overall_Hit_Rate_Pct']:.1f}%* (Ex-YE: *{ex_ye:.1f}%*) | Brier: *{a['Mean_Brier_Score']:.4f}*\n"
             f"• Status Kalibrasi: *{a['Model_Health_Status']}*"
         )
+
     if parts:
         msg = "\n\n".join(parts)
         url = "https://" + "api.telegram.org/bot" + token + "/sendMessage"
