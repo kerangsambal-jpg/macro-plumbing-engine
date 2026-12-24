@@ -232,6 +232,10 @@ def run_audit():
     clean_df = df_ledger[(df_ledger["Status"] == "RESOLVED") & (df_ledger["Seasonality_Tag"] == "NORMAL") & (~df_ledger["Circuit_Breaker_Triggered"])]
     all_res = df_ledger[df_ledger["Status"] == "RESOLVED"]
 
+        overall_hr = round(float(all_res["Hit"].mean()) * 100.0, 2) if not all_res.empty else 0.0
+    clean_hr = round(float(clean_df["Hit"].mean()) * 100.0, 2) if not clean_df.empty else 0.0
+    clean_brier = round(float(clean_df["Brier_Score"].mean()), 4) if not clean_df.empty else np.nan
+
     summary = pd.DataFrame([{
         "Updated_UTC": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
         "Latest_Pred_Date": latest_dt,
@@ -239,9 +243,13 @@ def run_audit():
         "Reentry_Gate_Status": gate_status,
         "Standard_Hurdle_Bps": 25.0,
         "Stressed_1_5x_Hurdle_Bps": 37.5,
-        "Clean_Hit_Rate": round(float(clean_df["Hit"].mean()), 4) if not clean_df.empty else np.nan,
-        "All_Hit_Rate": round(float(all_res["Hit"].mean()), 4) if not all_res.empty else np.nan,
-        "Clean_Brier": round(float(clean_df["Brier_Score"].mean()), 4) if not clean_df.empty else np.nan,
+        "settled_count": int(len(all_res)),
+        "pending_count": int((df_ledger["Status"] == "PENDING").sum()),
+        "Overall_Hit_Rate_Pct": overall_hr,
+        "Clean_Hit_Rate_Pct": clean_hr,
+        "Clean_Hit_Rate": round(clean_hr / 100.0, 4),
+        "All_Hit_Rate": round(overall_hr / 100.0, 4),
+        "Clean_Brier": clean_brier,
     }])
     summary.to_csv(SUMMARY_CSV, index=False)
 
