@@ -218,7 +218,9 @@ def run_audit():
         "Updated_UTC": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
         "Latest_Pred_Date": latest_dt,
         "Active_Seasonality_Tag": get_seasonality_tag(latest_dt),
+        "Seasonality_Tag": get_seasonality_tag(latest_dt),
         "Reentry_Gate_Status": gate_status,
+        "Model_Health_Status": "OPTIMAL" if clean_hr >= 60.0 else "CALIBRATING",
         "Standard_Hurdle_Bps": 25.0,
         "Stressed_1_5x_Hurdle_Bps": 37.5,
         "total_predictions": int(len(df_ledger)),
@@ -234,6 +236,8 @@ def run_audit():
         "Overall_Brier": overall_brier,
         "Clean_Brier": clean_brier,
         "Mean_Brier_Score": overall_brier,
+        "Clean_Brier_Score": clean_brier,
+        "Circuit_Breaker_Count": int(df_ledger["Circuit_Breaker_Triggered"].sum()),
     }])
     summary.to_csv(SUMMARY_CSV, index=False)
 
