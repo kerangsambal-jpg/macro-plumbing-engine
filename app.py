@@ -1,3 +1,4 @@
+from datetime import date
 import os
 import json
 import glob
@@ -297,6 +298,37 @@ with top_right:
 # ==============================================================================
 # BARIS 3: 9 TAB NAVIGASI UTAMA (COMPACT WORKSPACE)
 # ==============================================================================
+from datetime import date
+
+def check_debt_limit_window(ref_date=None):
+    today = ref_date or date.today()
+    warn_start = date(2027, 2, 4)   # H-14 Peringatan Dini
+    hit_start  = date(2027, 2, 18)  # Awal Limit Hit Window
+    hit_end    = date(2027, 3, 15)  # Akhir Limit Hit Window
+
+    if hit_start <= today <= hit_end:
+        return "🔴 AKTIF: DEBT_LIMIT_HIT_WINDOW ($41.10T) — Mode Extraordinary Measures (Ilusi Likuiditas TGA)."
+    elif warn_start <= today < hit_start:
+        days_left = (hit_start - today).days
+        return f"🟡 H-{days_left}: Mendekati DEBT_LIMIT_HIT_WINDOW (18 Feb – 15 Mar 2027)."
+    return None
+
+debt_alert_msg = check_debt_limit_window()
+if debt_alert_msg:
+    st.warning(debt_alert_msg)
+
+tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
+    "📈 Skenario 2027 & Simulator",
+    "🇮🇩 Transmisi Indonesia (M5)",
+    "🎙️ Komunikasi Bank Sentral (M8)",
+    "🎯 Evaluasi Akurasi (M9)",
+    "🤖 Pola Pasar & Anomali",
+    "📊 Backtest Lead-Lag",
+    "📉 Eksplorasi Seri",
+    "📚 Kamus A-B-C",
+    "🧭 Matriks Aturan Taktis"
+])
+
 tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
     "📈 Skenario 2027 & Simulator",
     "🇮🇩 Transmisi Indonesia (M5)",
