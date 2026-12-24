@@ -329,18 +329,6 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
     "🧭 Matriks Aturan Taktis"
 ])
 
-tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
-    "📈 Skenario 2027 & Simulator",
-    "🇮🇩 Transmisi Indonesia (M5)",
-    "🎙️ Komunikasi Bank Sentral (M8)",
-    "🎯 Evaluasi Akurasi (M9)",
-    "🤖 Pola Pasar & Anomali",
-    "📊 Backtest Lead-Lag",
-    "📉 Eksplorasi Seri",
-    "📚 Kamus A-B-C",
-    "🧭 Matriks Aturan Taktis"
-])
-
 with tab1:
     base_res = float(df_regime["Reserves_RRP_Pct"].dropna().iloc[-1]) if (not df_regime.empty and "Reserves_RRP_Pct" in df_regime.columns) else 11.35
     base_sofr = float(df_regime["SOFR_IORB_bps"].dropna().iloc[-1]) if (not df_regime.empty and "SOFR_IORB_bps" in df_regime.columns) else 2.0
