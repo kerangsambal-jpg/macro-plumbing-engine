@@ -1,6 +1,13 @@
 {
-  "timestamp_utc": "2026-12-23 21:12:38 UTC",
-  "severity": "NONE",
-  "alert_count": 0,
-  "alerts": []
+  "timestamp_utc": "2026-12-24 02:21:53 UTC",
+  "severity": "SHIFT_TIER_2_3",
+  "alert_count": 1,
+  "alerts": [
+    {
+      "tier": "TIER-2",
+      "module": "M2",
+      "title": "Pergeseran Tajam Simpul C",
+      "detail": "+2.00 -> +0.00"
+    }
+  ]
 }
