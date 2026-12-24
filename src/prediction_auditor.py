@@ -40,6 +40,8 @@ def get_seasonality_tag(date_str):
     dt = datetime.strptime(date_str, "%Y-%m-%d")
     if dt.month == 12 and dt.day >= 15 and dt.year <= 2027:
         return "YEAR_END_TURN"
+    if datetime(2027, 2, 18) <= dt <= datetime(2027, 3, 15):
+        return "DEBT_CEILING_DISTORTION"
     return "NORMAL"
 
 def get_circuit_breaker_dates():
