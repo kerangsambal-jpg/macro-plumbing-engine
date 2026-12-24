@@ -232,7 +232,7 @@ def run_audit():
     clean_df = df_ledger[(df_ledger["Status"] == "RESOLVED") & (df_ledger["Seasonality_Tag"] == "NORMAL") & (~df_ledger["Circuit_Breaker_Triggered"])]
     all_res = df_ledger[df_ledger["Status"] == "RESOLVED"]
 
-        overall_hr = round(float(all_res["Hit"].mean()) * 100.0, 2) if not all_res.empty else 0.0
+    overall_hr = round(float(all_res["Hit"].mean()) * 100.0, 2) if not all_res.empty else 0.0
     clean_hr = round(float(clean_df["Hit"].mean()) * 100.0, 2) if not clean_df.empty else 0.0
     clean_brier = round(float(clean_df["Brier_Score"].mean()), 4) if not clean_df.empty else np.nan
 
@@ -258,3 +258,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
