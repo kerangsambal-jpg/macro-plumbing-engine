@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import numpy as np
 import pandas as pd
 
@@ -41,6 +41,8 @@ def get_last_two(df, keywords):
 def run_alert_detector():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     alerts = []
+    today_utc = datetime.now(timezone.utc).date()
+    in_debt_ceiling_window = date(2027, 2, 18) <= today_utc <= date(2027, 3, 15)
 
     def add_alert(tier, module, title, detail):
         alerts.append({
@@ -86,10 +88,14 @@ def run_alert_detector():
         if s_curr != s_prev:
             add_alert("TIER-1", "M2", "Perubahan Status Rezim SOP", f"{s_prev} -> {s_curr}")
 
-    # 5. Hulu Pipa: Lonjakan TGA (+$75B) atau Pengosongan ON RRP (<= $50B)
+    # 5. Hulu Pipa: Lonjakan TGA (+$75B), Pengurasan Debt Ceiling (-$75B), atau ON RRP (<= $50B)
     tga_c, tga_p = get_last_two(df_raw, ["wtregen", "tga"])
-    if tga_c is not None and (tga_c - tga_p) >= 75.0:
-        add_alert("TIER-2", "M1", "Penarikan Kas TGA Besar (>= +$75B)", f"TGA naik +${tga_c - tga_p:.1f}B ke ${tga_c:.1f}B")
+    if tga_c is not None:
+        if (tga_c - tga_p) >= 75.0:
+            add_alert("TIER-2", "M1", "Penarikan Kas TGA Besar (>= +$75B)", f"TGA naik +${tga_c - tga_p:.1f}B ke ${tga_c:.1f}B")
+        elif (tga_c - tga_p) <= -75.0 and (date(2027, 2, 1) <= today_utc <= date(2027, 3, 31)):
+            add_alert("TIER-2", "M1", "Pengurasan Kas TGA Debt Ceiling (<= -$75B)", f"TGA turun -${abs(tga_c - tga_p):.1f}B ke ${tga_c:.1f}B (Extraordinary Measures / Ilusi Likuiditas)")
+
     rrp_c, rrp_p = get_last_two(df_raw, ["rrpontsyd", "on_rrp", "rrp"])
     if rrp_c is not None and rrp_c <= 50.0 and rrp_p > 50.0:
         add_alert("TIER-2", "M1", "Bantalan ON RRP Menipis <= $50B", f"${rrp_p:.1f}B -> ${rrp_c:.1f}B")
@@ -148,9 +154,9 @@ def run_alert_detector():
         elif (ff_c >= 85.0 and ff_p < 85.0) or abs(ff_c - ff_p) >= 10.0:
             add_alert("TIER-3", "M5-ID", "Tekanan Arus Asing Ekstrem (FFPI)", f"{ff_p:.1f} -> {ff_c:.1f} / 100")
 
-    # 14. Kurva SBN 20Y-5Y keluar dari inversi (> +25 bps) saat Cadangan > 11.5%
+    # 14. Kurva SBN 20Y-5Y keluar dari inversi (> +25 bps) saat Cadangan > 11.5% (diblokir saat Debt Ceiling Distortion)
     slp_c, slp_p = get_last_two(df_id, ["slope_20y_vs_5y"])
-    if slp_c is not None and res_c is not None:
+    if slp_c is not None and res_c is not None and not in_debt_ceiling_window:
         if slp_c > 25.0 and slp_p <= 25.0 and res_c > 11.5:
             add_alert("TIER-3", "M5-ID", "Syarat Bull Steepening & Gate SBN Terpenuhi", f"Slope 20Y-5Y: {slp_c:+.1f} bps | Cadangan: {res_c:.2f}%")
 
