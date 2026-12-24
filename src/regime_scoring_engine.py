@@ -302,3 +302,13 @@ def main():
 
 if __name__ == "__main__":
     main()
+# Tambahkan ke dalam daftar/dictionary LIQUIDITY_VALVE_EVENTS
+DEBT_LIMIT_EVENT = {
+    "event_id": "DEBT_LIMIT_HIT_WINDOW",
+    "name": "US Debt Ceiling Hit Window ($41.10T)",
+    "start_date": "2027-02-18",
+    "peak_date": "2027-02-26",
+    "end_date": "2027-03-15",
+    "severity": "HIGH_DISTORTION",
+    "note": "TGA drawdown / Extraordinary Measures: Waspada ilusi likuiditas palsu."
+}
