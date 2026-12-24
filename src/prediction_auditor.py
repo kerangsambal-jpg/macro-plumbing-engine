@@ -233,6 +233,7 @@ def run_audit():
         "All_Hit_Rate": round(overall_hr / 100.0, 4),
         "Overall_Brier": overall_brier,
         "Clean_Brier": clean_brier,
+        "Mean_Brier_Score": overall_brier,
     }])
     summary.to_csv(SUMMARY_CSV, index=False)
 
