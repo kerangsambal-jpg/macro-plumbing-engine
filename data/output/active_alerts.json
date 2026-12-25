@@ -1,13 +1,19 @@
 {
-  "timestamp_utc": "2026-12-24 21:12:04 UTC",
-  "severity": "SHIFT_TIER_2_3",
-  "alert_count": 1,
+  "timestamp_utc": "2026-12-25 02:21:32 UTC",
+  "severity": "CRITICAL_TIER_1",
+  "alert_count": 2,
   "alerts": [
     {
       "tier": "TIER-2",
       "module": "M2",
       "title": "Pergeseran Tajam Simpul C",
       "detail": "+2.00 -> +0.00"
+    },
+    {
+      "tier": "TIER-1",
+      "module": "M5-ID",
+      "title": "Outflow Asing Maksimal (FFPI >= 95)",
+      "detail": "90.0 -> 98.0 / 100"
     }
   ]
 }

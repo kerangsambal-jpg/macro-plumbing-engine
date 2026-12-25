@@ -1,2 +1,2 @@
 Updated_UTC,Latest_Pred_Date,Active_Seasonality_Tag,Seasonality_Tag,Reentry_Gate_Status,Model_Health_Status,Standard_Hurdle_Bps,Stressed_1_5x_Hurdle_Bps,total_predictions,settled_count,pending_count,Total_Predictions,Settled_Count,Pending_Count,Overall_Hit_Rate_Pct,Clean_Hit_Rate_Pct,Clean_Hit_Rate,All_Hit_Rate,Overall_Brier,Clean_Brier,Mean_Brier_Score,Clean_Brier_Score,Circuit_Breaker_Count
-2026-12-24 14:04:50,2026-12-24,YEAR_END_TURN,YEAR_END_TURN,LOCKED_2Y_5Y_YEAR_END,CALIBRATING,25.0,37.5,3,0,3,3,0,3,0.0,0.0,0.0,0.0,,,,,0
+2026-12-25 02:21:32,2026-12-25,YEAR_END_TURN,YEAR_END_TURN,LOCKED_2Y_5Y_YEAR_END,CALIBRATING,25.0,37.5,3,0,3,3,0,3,0.0,0.0,0.0,0.0,,,,,0

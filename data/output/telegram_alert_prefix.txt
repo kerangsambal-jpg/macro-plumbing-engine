@@ -1,4 +1,5 @@
-⚠️ [TIER-2/3 SIGNIFICANT MARKET SHIFT]
-Terdeteksi 1 perubahan signifikan hari ini:
+🚨 [TIER-1 CRITICAL OVERRIDE ALERT]
+Terdeteksi 2 perubahan signifikan hari ini:
 • [TIER-2 | M2] Pergeseran Tajam Simpul C: +2.00 -> +0.00
+• [TIER-1 | M5-ID] Outflow Asing Maksimal (FFPI >= 95): 90.0 -> 98.0 / 100
 ------------------------------------
